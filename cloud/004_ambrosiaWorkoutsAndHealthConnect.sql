@@ -5,7 +5,7 @@
 -- It runs as one transaction: if anything fails, nothing changes. It runs only right after 003.
 -- Structure only: no data, no secrets. Ambrosia 0.2 keeps a copy of Talon's "sessions" on the phone, which needs
 -- nothing new in the cloud, since row-level security already lets you read your own workouts. "dailySteps" gets
--- three columns that may be empty, so Talon 0.5 (schema 3) and Ambrosia 0.1 keep syncing (UP1.1): they fetch and
+-- two columns that may be empty, so Talon 0.5 (schema 3) and Ambrosia 0.1 keep syncing (UP1.1): they fetch and
 -- send only the columns they know, and an upsert without the new ones leaves them as they were.
 
 begin;
@@ -30,10 +30,10 @@ $$;
 
 -- ── Daily steps: what Talon reads from Health Connect (HC1.1) ──────────────────────────────────
 
--- Active and total (active + resting) calories burned that day, in whole kcal, and when Talon last read the day
--- from Health Connect. All three are empty for steps you typed. Health Connect's numbers replace typed steps.
+-- Total calories burned that day (active and resting), in whole kcal, and when Talon last read the day from Health
+-- Connect. Both are empty for steps you typed. Health Connect's numbers replace typed steps. No active calories:
+-- OHealth doesn't write them to Health Connect (plan HC1.4).
 alter table public."dailySteps"
-    add column "activeKcal"   integer check ("activeKcal" between 0 and 20000),
     add column "totalKcal"    integer check ("totalKcal" between 0 and 30000),
     add column "healthReadAt" timestamptz;
 

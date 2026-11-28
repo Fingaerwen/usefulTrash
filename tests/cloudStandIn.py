@@ -46,7 +46,6 @@ class CloudStandIn:
         self.checks: dict[str, Callable[[dict[str, Any]], bool]] = {
             "bodyWeight": lambda row: 0 < row["weightKg"] < 1000,
             "dailySteps": lambda row: (0 <= row["steps"] <= 200000
-                                       and (row.get("activeKcal") is None or 0 <= row["activeKcal"] <= 20000)
                                        and (row.get("totalKcal") is None or 0 <= row["totalKcal"] <= 30000)),
         }
 

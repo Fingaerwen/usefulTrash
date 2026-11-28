@@ -6,7 +6,6 @@ import android.content.Intent
 import androidx.health.connect.client.HealthConnectClient
 import androidx.health.connect.client.PermissionController
 import androidx.health.connect.client.permission.HealthPermission
-import androidx.health.connect.client.records.ActiveCaloriesBurnedRecord
 import androidx.health.connect.client.records.StepsRecord
 import androidx.health.connect.client.records.TotalCaloriesBurnedRecord
 import androidx.health.connect.client.request.AggregateGroupByPeriodRequest
@@ -28,8 +27,9 @@ import kotlinx.coroutines.withContext
 
 /**
  * Bridge between the Dart side (health_connect_service.dart) and Android Health Connect (plan HC1.1): its status,
- * the three read permissions, and each local day's totals of steps, active calories and total calories. Health
- * Connect's totals don't count overlapping sources twice. Talon only reads, never writes.
+ * the two read permissions, and each local day's totals of steps and total calories (active and resting). Health
+ * Connect's totals don't count overlapping sources twice. Talon only reads, never writes. No active calories:
+ * OHealth doesn't write them (seen on the phone, HC1.4).
  */
 class HealthConnectPlugin :
     FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware, PluginRegistry.ActivityResultListener,
@@ -85,7 +85,7 @@ class HealthConnectPlugin :
     private fun client(): HealthConnectClient = HealthConnectClient.getOrCreate(appContext)
 
     /**
-     * Health Connect's own screen asks for the three permissions. Answers true once all three are allowed.
+     * Health Connect's own screen asks for the two permissions. Answers true once both are allowed.
      *
      * From Android 14 they're Android's own permissions, so the contract hands back a plain permission request,
      * which only an activity's result registry knows how to start (starting it as an activity finds nothing, seen
@@ -157,7 +157,6 @@ class HealthConnectPlugin :
                     AggregateGroupByPeriodRequest(
                         metrics = setOf(
                             StepsRecord.COUNT_TOTAL,
-                            ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL,
                             TotalCaloriesBurnedRecord.ENERGY_TOTAL,
                         ),
                         timeRangeFilter = TimeRangeFilter.between(first.atStartOfDay(), last.plusDays(1).atStartOfDay()),
@@ -169,7 +168,6 @@ class HealthConnectPlugin :
                 mapOf(
                     "date" to bucket.startTime.toLocalDate().toString(),
                     "steps" to bucket.result[StepsRecord.COUNT_TOTAL],
-                    "activeKcal" to bucket.result[ActiveCaloriesBurnedRecord.ACTIVE_CALORIES_TOTAL]?.inKilocalories,
                     "totalKcal" to bucket.result[TotalCaloriesBurnedRecord.ENERGY_TOTAL]?.inKilocalories,
                 )
             })
@@ -208,10 +206,9 @@ class HealthConnectPlugin :
     }
 
     companion object {
-        /** The three things Talon reads (HC1.1). */
+        /** The two things Talon reads (HC1.1). */
         val permissions = setOf(
             HealthPermission.getReadPermission(StepsRecord::class),
-            HealthPermission.getReadPermission(ActiveCaloriesBurnedRecord::class),
             HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
         )
         private val contract = PermissionController.createRequestPermissionResultContract()

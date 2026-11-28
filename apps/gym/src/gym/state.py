@@ -81,8 +81,7 @@ class GymState:
         # which ones count (WD4.1), read the same way Ambrosia reads them (usefulShared.training.workouts)
         self.workouts = loggedWorkouts(self.rows.get("sessions", {}).values(), self.plans, self.logs)
         self.steps = {row["date"]: row["steps"] for row in self._live("dailySteps")}
-        self.stepDays = {row["date"]: StoredDay(row["steps"], row.get("activeKcal"), row.get("totalKcal"),
-                                                row.get("healthReadAt") is not None)
+        self.stepDays = {row["date"]: StoredDay(row["steps"], row.get("totalKcal"), row.get("healthReadAt") is not None)
                          for row in self._live("dailySteps")}  # with their calories from Health Connect (HC1.1)
         self.weights = {row["date"]: row["weightKg"] for row in self._live("bodyWeight")}
         self.weighTimes = {row["date"]: row["weighedAt"] for row in self._live("bodyWeight") if row.get("weighedAt")}
@@ -154,7 +153,7 @@ class GymState:
     def historyFiles(self, date: dt.date) -> dict[str, str]:
         """The readable history (EX1.1, BK1.2): sets, weigh-ins, steps and the diary as CSV files."""
         return historyFiles(self.currentPlan(date), self.known, self.logs, self.weights, self.steps, date,
-                            {day: (known.activeKcal, known.totalKcal) for day, known in self.stepDays.items()})
+                            {day: known.totalKcal for day, known in self.stepDays.items()})
 
     def monthlyPoints(self, exerciseId: str) -> tuple[tuple[dt.date, float], ...]:
         """The diary's month-by-month chart for an exercise, or the body weight for "" (DI1.1)."""

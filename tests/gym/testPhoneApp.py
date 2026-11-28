@@ -113,7 +113,7 @@ class FakeHealth:
         self.state = "available"  # or "needsUpdate", "unavailable"
         self.allowed = False
         self.grants = True  # the answer when Talon asks
-        self.days: dict[dt.date, tuple] = {}  # date -> (steps, activeKcal, totalKcal), None for what OHealth hasn't
+        self.days: dict[dt.date, tuple] = {}  # date -> (steps, totalKcal), None for what OHealth hasn't
         self.asked: list[tuple[str, str]] = []
         self.fails = False
 
@@ -132,8 +132,8 @@ class FakeHealth:
             raise RuntimeError("SecurityException: not allowed in the background")
         self.asked.append((fromIso, toIso))
         first, last = dt.date.fromisoformat(fromIso), dt.date.fromisoformat(toIso)
-        return [{"date": date.isoformat(), "steps": steps, "activeKcal": active, "totalKcal": total}
-                for date, (steps, active, total) in sorted(self.days.items()) if first <= date <= last]
+        return [{"date": date.isoformat(), "steps": steps, "totalKcal": total}
+                for date, (steps, total) in sorted(self.days.items()) if first <= date <= last]
 
 
 @dataclasses.dataclass
@@ -1240,9 +1240,9 @@ def stepsRow(phone: Phone, date: dt.date) -> dict:
 
 def testOnceAllowedTalonReads30DaysThenSyncsThem(phone, cloud):
     """HC1.1, HC1.2: until you allow it, Talon only notes that. Allowed, the first read goes 30 days back, each
-    day with its steps and both kinds of calories, and they sync like any change."""
+    day with its steps and total calories, and they sync like any change."""
     health = phone.services.health
-    health.days = {monday: (9500, 411.6, 2310.2), monday - dt.timedelta(days=1): (None, 120.0, None)}
+    health.days = {monday: (9500, 2310.2), monday - dt.timedelta(days=1): (None, 1350.0)}
     signedIn(phone)
     healthRead(phone)
     app = phone.app
@@ -1252,10 +1252,10 @@ def testOnceAllowedTalonReads30DaysThenSyncsThem(phone, cloud):
     assert app.model.health == "on"
     assert health.asked == [((monday - dt.timedelta(days=29)).isoformat(), monday.isoformat())]
     today = stepsRow(phone, monday)
-    assert (today["steps"], today["activeKcal"], today["totalKcal"], today["healthReadAt"]) == (
-        9500, 412, 2310, phone.clock())
+    assert (today["steps"], today["totalKcal"], today["healthReadAt"]) == (9500, 2310, phone.clock())
+    assert "activeKcal" not in today  # OHealth doesn't write them, so Talon doesn't keep them (HC1.5)
     sunday = stepsRow(phone, monday - dt.timedelta(days=1))
-    assert (sunday["steps"], sunday["activeKcal"], sunday["totalKcal"]) == (0, 120, None)
+    assert (sunday["steps"], sunday["totalKcal"]) == (0, 1350)
     phone.run(app.syncNow())
     assert len(cloud.rows["dailySteps"]) == 2
 
@@ -1265,12 +1265,12 @@ def testALateSyncIsPickedUpWhenTalonComesBack(phone, cloud):
     saves only the day that changed. Within a minute it doesn't read again."""
     health = phone.services.health
     health.allowed = True
-    health.days = {monday: (3000, 100.0, 1000.0), monday - dt.timedelta(days=1): (8000, 300.0, 2100.0)}
+    health.days = {monday: (3000, 1000.0), monday - dt.timedelta(days=1): (8000, 2100.0)}
     signedIn(phone)
     healthRead(phone)
     app = phone.app
     before = stepsRow(phone, monday)
-    health.days[monday - dt.timedelta(days=1)] = (11000, 450.0, 2350.0)
+    health.days[monday - dt.timedelta(days=1)] = (11000, 2350.0)
     app.onResume()
     healthRead(phone)
     assert len(health.asked) == 1  # within the minute
@@ -1289,7 +1289,7 @@ def testHealthConnectReplacesTypedStepsAndTheyCantBeTypedAfter(phone, cloud):
     phone.run(app.setSteps(4000))
     assert stepsRow(phone, monday)["healthReadAt"] is None
     health = phone.services.health
-    health.days = {monday: (5200, 180.0, 1500.0)}
+    health.days = {monday: (5200, 1500.0)}
     phone.run(app.connectHealth())
     healthRead(phone)
     assert stepsRow(phone, monday)["steps"] == 5200
@@ -1319,11 +1319,11 @@ def testAFailedReadIsOnlyLogged(phone, cloud):
 
 
 def testTheStepsCardWeekAndHistoryShowHealthConnectsNumbers(phone, cloud):
-    """HC1.1, HC1.3: Today says so far with both kinds of calories and no pencil on a day Health Connect filled.
+    """HC1.1, HC1.3: Today says so far with the total calories and no pencil on a day Health Connect filled.
     Until it may read, a button asks. Week lists each day's steps and calories, and History shows them instead of
     its steps field."""
     health = phone.services.health
-    health.days = {monday: (5200, 180.4, 1500.0)}
+    health.days = {monday: (5200, 1500.4)}
     signedIn(phone)
     healthRead(phone)
     app = phone.app
@@ -1331,13 +1331,13 @@ def testTheStepsCardWeekAndHistoryShowHealthConnectsNumbers(phone, cloud):
     press(byTooltip(phone.screen(), "Let Talon read your steps and calories"))
     healthRead(phone)
     texts = phone.texts()
-    assert texts[texts.index("STEPS SO FAR") + 1] == "5,200" and "Active 180 kcal · Total 1,500 kcal" in texts
+    assert texts[texts.index("STEPS SO FAR") + 1] == "5,200" and "Total 1,500 kcal" in texts
     assert "Enter steps" not in tooltips(phone.screen())
     assert "Let Talon read your steps and calories" not in tooltips(phone.screen())
 
     app.model.tab = "week"
     texts = phone.texts()
-    assert "STEPS AND CALORIES" in texts and "5,200 steps" in texts and "180 active · 1,500 kcal" in texts
+    assert "STEPS AND CALORIES" in texts and "5,200 steps" in texts and "1,500 kcal" in texts
 
     app.model.tab = "today"
     app.openHistory()

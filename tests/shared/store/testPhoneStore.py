@@ -305,6 +305,6 @@ def testStep4KeepsAPhonesStepsAndWhatsWaiting(tmp_path, clock):
     assert runPhoneSteps(path, phoneSteps) == 1
     store = PhoneStore(path, appTables, clock)
     row = store.row("dailySteps", rowId)
-    assert (row["steps"], row["activeKcal"], row["totalKcal"], row["healthReadAt"]) == (9500, None, None, None)
+    assert (row["steps"], row["totalKcal"], row["healthReadAt"]) == (9500, None, None)
     assert [(name, row["id"]) for name, row in store.changesToSend(10)] == [("dailySteps", rowId)]
     store.close()

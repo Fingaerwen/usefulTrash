@@ -501,7 +501,7 @@ healthWords = {  # Today's steps card when Health Connect can't be read yet (HC1
 @ft.component
 def StepsLine(app, known, date=None, health: str = ""):
     """The day's steps (SC4.1), on rest days too. Steps are never a workout (CA1.1). From Health Connect (HC1.1)
-    with that day's active and total calories under them, so the pencil only shows on a day it has nothing for
+    with that day's total calories under them, so the pencil only shows on a day it has nothing for
     (HC1.3). Today says "so far": OHealth keeps adding to it. An earlier day in the strip (DY1.1) passes its date,
     and its steps go to that day. Until Talon may read Health Connect, a button asks."""
     steps = known.steps if known is not None else None
@@ -534,7 +534,7 @@ def StepsLine(app, known, date=None, health: str = ""):
     words = "Steps so far" if date is None else "Steps"
     fromHealth = known is not None and known.fromHealth
     if not editing:
-        kcal = kcalText(known.activeKcal, known.totalKcal) if known is not None else ""
+        kcal = kcalText(known.totalKcal) if known is not None else ""
         under: list[ft.Control] = [quiet(kcal, size=13)] if kcal else []
         if health == "notAllowed":
             under.append(ft.Row([softButton("Read from Health Connect", connect, icon=ft.Icons.FAVORITE_BORDER,

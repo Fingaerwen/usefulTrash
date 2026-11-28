@@ -14,7 +14,7 @@
 
 A part that's zero is left out. Tapping a day in the calendar enters or fixes that day's steps: on the
 phone for the last 7 days, on the PC for any day. A day Health Connect filled (HC1.1) shows its steps instead of
-the field (HC1.3). Under the calendar, Steps and calories lists each day's steps with its active and total kcal.
+the field (HC1.3). Under the calendar, Steps and calories lists each day's steps with its total kcal.
 """
 
 import datetime as dt
@@ -97,20 +97,15 @@ def WeekTab(app, model):
         parts += [label("Steps and calories"), listCard([
             listRow(ft.Row([ft.Text(f"{dayLetters[date.weekday()]} {date.day}", size=14, width=56),
                             ft.Text(f"{known.steps:,} steps", size=14, expand=True),
-                            quiet(_kcalShort(known.activeKcal, known.totalKcal), size=14)], spacing=8),
+                            quiet(_kcalShort(known.totalKcal), size=14)], spacing=8),
                     padding=ft.Padding.symmetric(horizontal=16, vertical=10))
             for date, known in activity])]
     return screen(parts)
 
 
-def _kcalShort(activeKcal: int | None, totalKcal: int | None) -> str:
-    """ "412 active · 2,310 kcal" for a row of Steps and calories, the parts that are known."""
-    parts = []
-    if activeKcal is not None:
-        parts.append(f"{activeKcal:,} active")
-    if totalKcal is not None:
-        parts.append(f"{totalKcal:,} kcal")
-    return " · ".join(parts)
+def _kcalShort(totalKcal: int | None) -> str:
+    """ "2,310 kcal" for a row of Steps and calories, or nothing when it isn't known."""
+    return f"{totalKcal:,} kcal" if totalKcal is not None else ""
 
 
 def DayMark(status: str, isToday: bool) -> ft.Container:

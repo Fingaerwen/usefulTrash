@@ -216,7 +216,8 @@ Your changes from 2026-11-28, released together (plan HC1.4):
 - **Ambrosia 0.2-alpha** (`apps/diet/docs/plan.md` AM12): the day strip, opened entries, the protein shake, the water
   that adds itself, and the two fixes from section 8's check.
 - **Talon 0.6-alpha** (plan RT1.2, HC1.1 to HC1.3): the rest timer on every day you flick to, and your steps and
-  total calories read from Health Connect, where OHealth writes them. OHealth doesn't write active calories there.
+  total calories read from Health Connect, where OHealth writes them. No active calories: OHealth doesn't write
+  them there, so Talon doesn't ask for them (plan HC1.5).
 
 Both are built, tested and committed, and a trial build of both passed every check (`--buildOnly`, nothing tagged
 or published), on the PC's Python 3.15 with the APKs carrying their own 3.14 (plan V2b). A throwaway test app
@@ -231,7 +232,7 @@ come, and a day OHealth hadn't handed over yet came through once OHealth was ope
    (plan BK1.2).
 3. **Cloud upgrade 004:** Supabase → SQL Editor → New query → paste the whole of
    `cloud/004_ambrosiaWorkoutsAndHealthConnect.sql` (on GitHub: "Copy raw file") → Run. The last line says
-   `upgrade 004 done`. It adds three columns to the daily steps, which may be empty, and raises the schema number.
+   `upgrade 004 done`. It adds two columns to the daily steps, which may be empty, and raises the schema number.
 4. I run `python3 tools/buildRelease.py talon ambrosia --cloudReady` (section 5): the checks, both signed APKs, the
    tags `gym-v0.6-alpha` and `ambrosia-v0.2-alpha`, and the site with both new PC views and the privacy page's
    Health Connect section.

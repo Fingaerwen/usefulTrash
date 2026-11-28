@@ -170,7 +170,7 @@ def DayEditor(app, model, view):
     known = app.state.stepDays.get(date)
     if known is not None and known.fromHealth:  # Health Connect's, not typed over (HC1.3)
         stepsPart: ft.Control = ft.Column([ft.Text(f"{known.steps:,} steps from Health Connect", size=15),
-                                           quiet(kcalText(known.activeKcal, known.totalKcal), size=13)], spacing=2)
+                                           quiet(kcalText(known.totalKcal), size=13)], spacing=2)
     else:
         stepsPart = ft.Row([field("Steps", typedSteps, lambda e: setTypedSteps(e.control.value), expand=True),
                             mainButton("Save", saveSteps, tooltip="Save the steps")])
@@ -209,7 +209,7 @@ def DayView(app, view):
         parts.append(listCard(rows))
     steps, weighIn = app.state.steps.get(date), app.state.weights.get(date)
     known = app.state.stepDays.get(date)
-    kcal = kcalText(known.activeKcal, known.totalKcal) if known is not None else ""
+    kcal = kcalText(known.totalKcal) if known is not None else ""
     parts += [ft.Row([statTile("Steps", f"{steps:,}" if steps is not None else "—", kcal or None, size=18),
                       statTile("Weight", f"{kgText(weighIn)} kg" if weighIn is not None else "—", size=18)],
                      spacing=8, vertical_alignment=ft.CrossAxisAlignment.START),

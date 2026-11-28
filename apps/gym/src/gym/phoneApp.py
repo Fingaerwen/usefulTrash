@@ -334,7 +334,7 @@ class PhoneApp(AppBase):
             return
         if not granted:
             self.model.health = "notAllowed"
-            self.model.notice = "Talon can read Health Connect once you allow steps and both kinds of calories."
+            self.model.notice = "Talon can read Health Connect once you allow steps and total calories."
             return
         self.model.health = "on"
         self.startHealthRead(force=True)

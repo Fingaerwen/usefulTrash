@@ -1,9 +1,8 @@
 <!-- Merged into the app's manifest automatically: what Talon may read from Health Connect (plan HC1.1) and the page
      Health Connect opens when you ask why. Without that page Health Connect won't show its permission screen. -->
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- Read only: each day's steps, active calories and total calories (active and resting). Nothing is written. -->
+    <!-- Read only: each day's steps and total calories (active and resting). Nothing is written. -->
     <uses-permission android:name="android.permission.health.READ_STEPS" />
-    <uses-permission android:name="android.permission.health.READ_ACTIVE_CALORIES_BURNED" />
     <uses-permission android:name="android.permission.health.READ_TOTAL_CALORIES_BURNED" />
 
     <!-- Android 13 and older: Health Connect is an app of its own, and Talon has to be allowed to see it. -->
