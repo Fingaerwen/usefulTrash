@@ -4,6 +4,8 @@ own tests on the cloud stand-in (tests/diet/testPhoneApp.py, testPcApp.py). Not 
 
 import datetime as dt
 import json
+import re
+import urllib.parse
 from collections.abc import Sequence
 from typing import Any
 
@@ -18,7 +20,9 @@ config = {"supabaseUrl": "https://example.supabase.co", "supabasePublishableKey"
 
 
 class FakeOpenFoodFacts:
-    """Answers barcodes from a dict of product JSON, and searches with every product whose name has the words."""
+    """Answers barcodes from a dict of product JSON, and searches with every product whose name has the words. A
+    search's filters work like the real one's: countries:"en:finland" keeps products whose "countries" has Finland,
+    and code:23012345* products whose code starts with those digits (AM13.1, AM13.2)."""
 
     def __init__(self, products: dict[str, dict] | None = None):
         self.products = products or {}
@@ -27,10 +31,16 @@ class FakeOpenFoodFacts:
     async def __call__(self, method, url, headers, body):
         self.asked.append(url)
         if "search.openfoodfacts.org" in url:
-            words = url.split("q=")[1].split("&")[0].replace("%20", " ").lower()
+            options = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query)
+            query = options["q"][0]
+            finland = 'countries:"en:finland"' in query
+            prefix = re.search(r"code:([0-9]+)\*", query)
+            words = re.sub(r'countries:"[^"]*"|code:[0-9]+\*', " ", query).lower().split()
             hits = [product for product in self.products.values()
-                    if all(word in product.get("product_name", "").lower() for word in words.split())]
-            return 200, json.dumps({"hits": hits}).encode()
+                    if all(word in product.get("product_name", "").lower() for word in words)
+                    and (not finland or "en:finland" in product.get("countries", []))
+                    and (not prefix or product.get("code", "").startswith(prefix.group(1)))]
+            return 200, json.dumps({"hits": hits[:int(options["page_size"][0])]}).encode()
         for barcode, product in self.products.items():
             if f"/product/{barcode}.json" in url:
                 return 200, json.dumps({"status": 1, "product": product}).encode()
@@ -153,8 +163,7 @@ class StandInApp(AmbrosiaBase):
                          foodSource=OpenFoodFacts("0.1-alpha", self.net, clock=lambda: 1e9))
         self.startActions(userId)
         self.dismissed = None
-        self.foodSource._last = {"lookup": -1e12, "search": -1e12}  # no waiting between calls in tests
-        self.foodSource.clock = lambda: 1e12 + len(self.net.asked) * 100
+        self.foodSource.clock = lambda: 1e12 + len(self.net.asked) * 100  # no waiting between calls in tests
         self.rows: dict[str, dict[str, dict[str, Any]]] = {}
         for table, tableRows in (rows or {}).items():
             for row in tableRows:

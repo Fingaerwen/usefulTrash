@@ -1,29 +1,36 @@
 """Open Food Facts, the free and open food database (apps/diet/docs/plan.md 4d, Phase 0 check 2): a product by its
-barcode (phone and PC view), and packaged foods by name (phone only, AM5.2: the newer search lets no web page
-use it, and the classic one refuses anonymous callers).
+barcode (phone and PC view), and packaged foods by name and Finnish weighed packs by their item (phone only, AM5.2,
+AM13.2: the newer search lets no web page use it, and the classic one refuses anonymous callers).
+
+A search looks in Finnish and English names, puts products sold in Finland first with your shops' own brands on
+top, and fills in from elsewhere when Finland has few (AM13.1, rules/shops.py).
 
 A request sends only the barcode or the search words, with a User-Agent naming the app and the repo, never
 your email. In the browser the browser sets its own. Its limits (its API docs): 15 product lookups and 10
 searches a minute per internet connection, so a barcode is looked up once per scan, never while typing, and
-calls wait their turn. An unknown barcode comes back as 404 and reads as not found (Phase 0, 2026-10-25).
-Its data is under the Open Database License: the app credits it.
+a call past the limit waits until the oldest of the minute is a minute old. An unknown barcode comes back as 404
+and reads as not found (Phase 0, 2026-10-25). Its data is under the Open Database License: the app credits it.
 """
 
 import asyncio
 import json
 import time
 import urllib.parse
+from collections import deque
 from collections.abc import Callable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 
+from ambrosia.rules.barcodes import isWeighedItem
 from ambrosia.rules.foods import Food, FoodProblem, Values, checkValues
+from ambrosia.rules.shops import isChainBrand, searchWords
 from usefulShared.cloud.supabaseApi import CloudError, Transport, fetchTransport, runsInBrowser, urllibTransport
 
 productUrl = "https://world.openfoodfacts.org/api/v2/product/{}.json"
 searchUrl = "https://search.openfoodfacts.org/search"
 fields = "code,product_name,brands,nutriments,serving_quantity,product_quantity,product_quantity_unit"
-lookupGapSec = 4.0  # at most 15 lookups a minute
-searchGapSec = 6.0  # at most 10 searches a minute
+perMinute = {"lookup": 15, "search": 10}
+searchLangs = "fi,en"  # names in Finnish and English (AM13.1)
+inFinland = 'countries:"en:finland"'
 credit = "Packaged foods: Open Food Facts, under the Open Database License (openfoodfacts.org)."
 
 
@@ -47,6 +54,7 @@ class Product:
     servingG: float | None
     packG: float | None
     kcalFromKj: bool = False  # the label only gave kJ, so kcal was worked out from it
+    chainBrand: bool = False  # one of your shops' own brands (AM13.1)
 
     @property
     def complete(self) -> bool:
@@ -77,14 +85,15 @@ class OpenFoodFacts:
         self.userAgent = f"Ambrosia/{appVersion} (https://github.com/Fingaerwen/usefulTrash)"
         self.transport = transport or (fetchTransport if runsInBrowser else urllibTransport)
         self.clock = clock
-        self._last = {"lookup": -lookupGapSec, "search": -searchGapSec}
+        self._starts = {kind: deque(maxlen=limit) for kind, limit in perMinute.items()}
 
     async def _get(self, kind: str, url: str) -> tuple[int, bytes]:
-        gap = lookupGapSec if kind == "lookup" else searchGapSec
-        wait = self._last[kind] + gap - self.clock()
-        if wait > 0:
-            await asyncio.sleep(wait)
-        self._last[kind] = self.clock()
+        starts, now = self._starts[kind], self.clock()
+        # The call takes its turn before it waits, so calls waiting at once each get their own.
+        start = now if len(starts) < perMinute[kind] else max(now, starts[0] + 60)
+        starts.append(start)
+        if start > now:
+            await asyncio.sleep(start - now)
         headers = {"Accept": "application/json"}
         if not runsInBrowser:  # a browser sets its own and refuses ours
             headers["User-Agent"] = self.userAgent
@@ -104,12 +113,42 @@ class OpenFoodFacts:
         return productFromJson(answer["product"], barcode)
 
     async def search(self, words: str, limit: int = 10) -> list[Product]:
-        """Packaged foods matching the words (the phone only: AM5.2)."""
-        query = urllib.parse.urlencode({"q": words.strip(), "page_size": str(limit), "fields": fields},
-                                       quote_via=urllib.parse.quote)
+        """Packaged foods matching the words in Finnish or English (the phone only: AM5.2). Products sold in Finland
+        first, your shops' own brands on top of them, then products from elsewhere when Finland has fewer than the
+        limit (AM13.1). If that second search fails, Finland's are enough."""
+        words = searchWords(words)
+        if not words:
+            return []
+        finnish = sorted(await self._search(f"{words} {inFinland}", limit), key=lambda product: not product.chainBrand)
+        if len(finnish) >= limit:
+            return finnish
+        try:
+            elsewhere = await self._search(words, limit)
+        except FoodSourceError:
+            if finnish:
+                return finnish
+            raise
+        shown = {_key(product) for product in finnish}
+        return finnish + [product for product in elsewhere if _key(product) not in shown][:limit - len(finnish)]
+
+    async def _search(self, query: str, limit: int, **more: str) -> list[Product]:
+        options = {"q": query, "langs": searchLangs, "page_size": str(limit), "fields": fields, **more}
+        query = urllib.parse.urlencode(options, quote_via=urllib.parse.quote)
         status, body = await self._get("search", f"{searchUrl}?{query}")
         hits = _answer(status, body).get("hits")
         return [productFromJson(hit, str(hit.get("code") or "")) for hit in hits or [] if isinstance(hit, dict)]
+
+    async def lookUpWeighed(self, item: str) -> Product | None:
+        """A Finnish weighed pack by its item (AM13.2): Open Food Facts keeps each pack under its own barcode, its
+        weight included, so this asks for any pack of the item, the newest edit first, and takes the first with all
+        four values, or else the newest. It comes back under the item's code (AM11.1) without a pack size, since
+        the pack's weight is the scanned one's. None when it has no pack of it. The phone only (AM5.2)."""
+        packs = [product for product in await self._search(f"code:{item[:8]}*", 10, sort_by="-last_modified_t")
+                 if isWeighedItem(product.barcode, item)]
+        if not packs:
+            return None
+        found = next((product for product in packs if product.complete), packs[0])
+        return replace(found, barcode=item, packG=None)
 
 
 def _answer(status: int, body: bytes) -> dict:
@@ -126,6 +165,10 @@ def _answer(status: int, body: bytes) -> dict:
     return answer
 
 
+def _key(product: Product) -> str:
+    return product.barcode or product.name
+
+
 def _number(value) -> float | None:
     try:
         number = float(value)
@@ -140,14 +183,24 @@ def productFromJson(product: dict, barcode: str) -> Product:
     if kcal is None and _number(nutriments.get("energy-kj_100g")) is not None:
         kcal, fromKj = _number(nutriments.get("energy-kj_100g")) / 4.184, True
     brands = product.get("brands") or ""
-    if isinstance(brands, list):  # the newer search gives a list
-        brands = ", ".join(str(brand) for brand in brands)
+    brandList = [str(brand) for brand in brands] if isinstance(brands, list) else str(brands).split(",")
+    shown = dict.fromkeys(_brandShown(brand) for brand in brandList)  # the newer search gives a list
+    brands = ", ".join(brand for brand in shown if brand)
     unit = "ml" if str(product.get("product_quantity_unit") or "").lower() == "ml" else "g"
     servingG, packG = _size(product.get("serving_quantity")), _size(product.get("product_quantity"))
     barcode = barcode.strip() if barcode.strip().isdigit() and len(barcode.strip()) <= 20 else ""
     return Product(barcode, str(product.get("product_name") or "").strip(), str(brands).strip(), unit, kcal,
                    _number(nutriments.get("proteins_100g")), _number(nutriments.get("fat_100g")),
-                   _number(nutriments.get("carbohydrates_100g")), servingG, packG, fromKj)
+                   _number(nutriments.get("carbohydrates_100g")), servingG, packG, fromKj,
+                   isChainBrand(brandList))
+
+
+def _brandShown(brand: str) -> str:
+    """A brand as the screen shows it: without the "xx:" the newer search puts in front, and a brand written all in
+    lowercase ("pirkka", "xx:k-menu") starting with a capital."""
+    brand = brand.strip()
+    brand = brand[3:].strip() if len(brand) > 3 and brand[2] == ":" and brand[:2].isalpha() else brand
+    return brand[:1].upper() + brand[1:] if brand.islower() else brand
 
 
 def _size(value) -> float | None:

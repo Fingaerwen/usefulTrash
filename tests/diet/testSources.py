@@ -90,7 +90,8 @@ def testMissingValuesAndKilojoules():
 
 
 def testSearchesWaitTheirTurn():
-    """At most 10 searches a minute: the second waits until 6 s after the first."""
+    """At most 10 searches a minute: ten go at once, the eleventh waits until the first is a minute old. A search
+    that Finland fills (AM13.1) is one call, so ten of them fit."""
     now = [100.0]
     slept = []
 
@@ -98,20 +99,110 @@ def testSearchesWaitTheirTurn():
         slept.append(seconds)
         now[0] += seconds
 
-    net = FakeNet({"search.openfoodfacts.org": (200, json.dumps({"hits": [nutella]}).encode())})
+    finnish = [dict(nutella, code=f"641000000{index:04d}", countries=["en:finland"]) for index in range(10)]
+    net = FakeNet({"search.openfoodfacts.org": (200, json.dumps({"hits": finnish}).encode())})
     source = OpenFoodFacts("0.1-alpha", net, clock=lambda: now[0])
 
-    async def twoSearches():
+    async def searches():
         original = asyncio.sleep
         asyncio.sleep = fakeSleep
         try:
-            first = await source.search("nutella")
-            now[0] += 1.5
+            for _ in range(10):
+                await source.search("nutella")
+                now[0] += 1.5
             await source.search("skyr")
         finally:
             asyncio.sleep = original
-        return first
 
-    found = run(twoSearches())
-    assert [product.name for product in found] == ["Nutella"] and slept == [pytest.approx(4.5)]
-    assert "q=nutella" in net.asked[0][0] and "page_size=10" in net.asked[0][0]
+    run(searches())
+    assert len(net.asked) == 11 and slept == [pytest.approx(45)]
+    assert "q=nutella%20countries%3A%22en%3Afinland%22" in net.asked[0][0] and "page_size=10" in net.asked[0][0]
+    assert "langs=fi%2Cen" in net.asked[0][0]
+
+
+def hit(name, code, brands, finland=True):
+    return {"code": code, "product_name": name, "brands": brands, "countries": ["en:finland"] if finland else [],
+            "nutriments": nutella["nutriments"]}
+
+
+class SearchNet:
+    """Answers the Finland search and the one from everywhere with their own hits."""
+
+    def __init__(self, finnish, everywhere):
+        self.finnish, self.everywhere, self.asked = finnish, everywhere, []
+
+    async def __call__(self, method, url, headers, body):
+        self.asked.append(url)
+        finland = "countries%3A%22en%3Afinland%22" in url
+        hits = self.finnish if finland else self.everywhere
+        if isinstance(hits, Exception):
+            raise hits
+        return 200, json.dumps({"hits": hits}).encode()
+
+
+def testFinlandFirstWithYourShopsBrandsOnTop():
+    """AM13.1: products sold in Finland first, Pirkka, K-Menu, Rainbow, Kotimaista and X-tra on top of them in
+    the order found, then products from elsewhere fill in, each product once."""
+    finnish = [hit("Rahka", "6408430400348", ["xx:valio"]), hit("Rahka", "6410405000001", ["xx:pirkka-parhaat"]),
+               hit("Rahka", "6413300025392", ["xx:Ingman"]), hit("Rahka", "7340011454533", ["rainbow"]),
+               hit("Rahka", "6410405000002", ["xx:k-menu"]), hit("Rahka", "6414893385337", ["xx:xtra"])]
+    everywhere = [hit("Quark", "20041830", ["xx:milbona"], False), finnish[0],
+                  hit("Quark", "4056489454526", ["xx:milbona"], False)]
+    net = SearchNet(finnish, everywhere)
+    found = run(OpenFoodFacts("0.1-alpha", net).search("Rahka", limit=8))
+    assert [product.brand for product in found] == ["Pirkka-parhaat", "Rainbow", "K-menu", "Xtra", "Valio",
+                                                   "Ingman", "Milbona", "Milbona"]
+    assert [product.chainBrand for product in found] == [True] * 4 + [False] * 4
+    assert len(net.asked) == 2 and "q=rahka&" in net.asked[1]
+
+
+def testFinlandAloneWhenItHasEnough():
+    net = SearchNet([hit("Maito", f"64100000{index:05d}", ["xx:arla"]) for index in range(10)], [])
+    assert len(run(OpenFoodFacts("0.1-alpha", net).search("maito"))) == 10 and len(net.asked) == 1
+
+
+def testFinlandsAreEnoughWhenTheSecondSearchFails():
+    net = SearchNet([hit("Maito", "6410000000001", ["xx:arla"])], CloudError(0, "network", "offline"))
+    assert [product.name for product in run(OpenFoodFacts("0.1-alpha", net).search("maito"))] == ["Maito"]
+    net = SearchNet([], CloudError(0, "network", "offline"))
+    with pytest.raises(FoodSourceError, match="No connection"):
+        run(OpenFoodFacts("0.1-alpha", net).search("maito"))
+
+
+def testSearchWordsCantBreakTheQuery():
+    """Open Food Facts reads the query as Lucene syntax: its special characters become spaces, lowercase keeps
+    AND, OR and NOT words, and nothing left means no search at all."""
+    net = SearchNet([], [])
+    run(OpenFoodFacts("0.1-alpha", net).search('  Mac AND "cheese" (K-Menu): 50%*  '))
+    assert "q=mac%20and%20cheese%20k%20menu%2050%25%20countries" in net.asked[0]
+    assert run(OpenFoodFacts("0.1-alpha", net).search(' "*" ')) == [] and len(net.asked) == 2
+
+
+@pytest.mark.parametrize("brands, shown, chain", [
+    (["xx:pirkka"], "Pirkka", True), (["xx:Pirkka parhaat"], "Pirkka parhaat", True), (["k-menu"], "K-menu", True),
+    (["xx:x-tra", "xx:coop"], "X-tra, Coop", True), (["xx:Rebl", "xx:Rebl Eats"], "Rebl, Rebl Eats", False),
+    ("Ferrero", "Ferrero", False), ("Valio, Valio", "Valio", False), (["xx:valio", "Valio"], "Valio", False),
+    (["xx:kotimaista"], "Kotimaista", True), (["rainbow"], "Rainbow", True), ([], "", False),
+])
+def testBrandsAsShownAndYourShopsOwn(brands, shown, chain):
+    product = productFromJson({"product_name": "X", "brands": brands}, "1")
+    assert (product.brand, product.chainBrand) == (shown, chain)
+
+
+def testAWeighedPackByItsItem():
+    """AM13.2: any pack of the item, the first with all four values in the newest-first order, under the item's
+    code and without the found pack's size. Another item's pack never counts."""
+    packs = [hit("Kanafilee", "2301234505124", ["xx:pouttu"]), hit("Kanafilee", "2301234506305", ["xx:pouttu"]),
+             hit("Something else", "2399999904009", [])]
+    packs[0]["nutriments"] = {"energy-kcal_100g": 110}
+    packs[1]["product_quantity"] = 630
+    net = FakeNet({"search.openfoodfacts.org": (200, json.dumps({"hits": packs}).encode())})
+    product = run(OpenFoodFacts("0.1-alpha", net).lookUpWeighed("2301234500006"))
+    assert product.complete and (product.barcode, product.packG) == ("2301234500006", None)
+    url = net.asked[0][0]
+    assert "q=code%3A23012345%2A" in url and "sort_by=-last_modified_t" in url
+    net = FakeNet({"search.openfoodfacts.org": (200, json.dumps({"hits": packs[:1] + packs[2:]}).encode())})
+    product = run(OpenFoodFacts("0.1-alpha", net).lookUpWeighed("2301234500006"))
+    assert not product.complete and product.kcal == 110 and product.barcode == "2301234500006"
+    net = FakeNet({"search.openfoodfacts.org": (200, json.dumps({"hits": packs[2:]}).encode())})
+    assert run(OpenFoodFacts("0.1-alpha", net).lookUpWeighed("2301234500006")) is None

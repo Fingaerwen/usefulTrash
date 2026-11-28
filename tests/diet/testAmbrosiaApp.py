@@ -106,9 +106,9 @@ def testAWeighedPackIsFoundWhateverItWeighs(clock):
     amount starts as usual, the pack's weight is kept for the Whole pack button."""
     app = makeApp(clock)
     app.openAdd("dinner")
-    run(app.useBarcode("2301234504004"))  # 400 g
-    assert app.model.screen == "label" and "weighed pack" in app.model.label.why
-    assert not any("23012345" in url for url in app.net.asked)
+    run(app.useBarcode("2301234504004"))  # 400 g, a pack Open Food Facts doesn't have (AM13.2)
+    assert app.model.screen == "label" and "weighed pack Open Food Facts doesn't have" in app.model.label.why
+    assert [url for url in app.net.asked if "code%3A23012345%2A" in url]
     run(app.saveLabel({"name": "Minced beef", "kcal": "180", "proteinG": "20", "fatG": "11", "carbsG": "0"}))
     picked = app.model.picked
     assert app.model.screen == "amount" and (picked.portion, picked.count, picked.weighedG) == ("grams", 100, 400)
@@ -121,6 +121,55 @@ def testAWeighedPackIsFoundWhateverItWeighs(clock):
     assert app.model.screen == "amount" and picked.food.name == "Minced beef" and picked.weighedG == 523
     run(app.useBarcode("3017620422003"))  # any other food has no Whole pack
     assert app.model.picked.weighedG is None
+
+
+chickenPacks = {  # Open Food Facts keeps each weighed pack under its own barcode, weight included
+    "2301234506305": {"code": "2301234506305", "product_name": "Kanafilee", "brands": ["xx:pouttu"],
+                      "countries": ["en:finland"], "product_quantity": 630,
+                      "nutriments": {"energy-kcal_100g": 105, "proteins_100g": 23, "fat_100g": 1.5,
+                                     "carbohydrates_100g": 0}},
+    "2301234505124": {"code": "2301234505124", "product_name": "Kanafilee", "countries": ["en:finland"],
+                      "nutriments": {"energy-kcal_100g": 110}},  # newer but missing values
+    "2399999904009": {"code": "2399999904009", "product_name": "Another item", "countries": ["en:finland"],
+                      "nutriments": {"energy-kcal_100g": 200, "proteins_100g": 1, "fat_100g": 1,
+                                     "carbohydrates_100g": 1}},
+}
+
+
+def testAWeighedPackIsFoundInOpenFoodFactsOnThePhone(clock):
+    """AM13.2: the first scan of a weighed pack asks Open Food Facts for any pack of the item. A complete one is
+    logged under the item's code, with Whole pack filled from the scanned pack, never the found pack's weight."""
+    app = StandInApp(userA, clock, lambda: clock().date(), "phone",
+                     products={"2301234506305": chickenPacks["2301234506305"]})
+    app.openAdd("dinner")
+    run(app.useBarcode("2301234504004"))  # 400 g
+    picked = app.model.picked
+    assert app.model.screen == "amount" and picked.food.name == "Kanafilee" and picked.food.brand == "Pouttu"
+    assert (picked.food.barcode, picked.food.packG, picked.weighedG) == ("2301234500006", None, 400)
+    run(app.saveAmount("grams", 400, "dinner"))
+    [food] = live(app, "foods")
+    assert food["id"] == foodRowId(userA, barcode="2301234500006") and food["source"] == "openFoodFacts"
+    asked = len(app.net.asked)
+    run(app.useBarcode("2301234505124"))  # another pack: now one of your foods, nothing asked
+    assert len(app.net.asked) == asked and app.model.picked.weighedG == 512
+
+
+def testAWeighedPackWithMissingValuesStartsTheLabel(clock):
+    app = StandInApp(userA, clock, lambda: clock().date(), "phone",
+                     products={"2301234505124": chickenPacks["2301234505124"]})
+    app.openAdd("dinner")
+    run(app.useBarcode("2301234504004"))
+    label = app.model.label
+    assert app.model.screen == "label" and (label.name, label.kcal, label.barcode, label.weighedG) == (
+        "Kanafilee", "110", "2301234500006", 400)
+
+
+def testThePcViewTypesAWeighedPackFromTheLabel(clock):
+    """The search behind it lets no web page use it (AM5.2)."""
+    app = StandInApp(userA, clock, lambda: clock().date(), "pc", products=chickenPacks)
+    app.openAdd("dinner")
+    run(app.useBarcode("2301234504004"))
+    assert app.model.screen == "label" and app.model.label.weighedG == 400 and not app.net.asked
 
 
 def testMissingValuesStartTheLabelWithWhatsKnown(clock):

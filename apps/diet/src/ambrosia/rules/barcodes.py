@@ -42,6 +42,11 @@ def weighedPack(barcode: str) -> tuple[str, float] | None:
     return item + checkDigit(item), float(grams)
 
 
+def isWeighedItem(barcode: str, item: str) -> bool:
+    """Whether a barcode is a weighed pack of this item (any weight), whose check digit fits (AM13.2)."""
+    return weighedPack(barcode) is not None and barcode[:8] == item[:8] and checkDigitFits(barcode)
+
+
 def isShopCode(barcode: str) -> bool:
     """GS1's ranges for codes a shop gives its own items (often weighed at the counter): EAN-13 starting with 2,
     or 02 or 04 (UPC-A's own ranges written as EAN-13). UPC-A starting with 2 or 4. EAN-8 starting with 0 or 2."""
