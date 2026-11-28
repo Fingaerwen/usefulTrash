@@ -32,7 +32,8 @@ import kotlinx.coroutines.withContext
  * Connect's totals don't count overlapping sources twice. Talon only reads, never writes.
  */
 class HealthConnectPlugin :
-    FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware, PluginRegistry.ActivityResultListener {
+    FlutterPlugin, MethodChannel.MethodCallHandler, ActivityAware, PluginRegistry.ActivityResultListener,
+    PluginRegistry.RequestPermissionsResultListener {
 
     private lateinit var channel: MethodChannel
     private lateinit var appContext: Context
@@ -83,7 +84,14 @@ class HealthConnectPlugin :
 
     private fun client(): HealthConnectClient = HealthConnectClient.getOrCreate(appContext)
 
-    /** Health Connect's own screen asks for the three permissions. Answers true once all three are allowed. */
+    /**
+     * Health Connect's own screen asks for the three permissions. Answers true once all three are allowed.
+     *
+     * From Android 14 they're Android's own permissions, so the contract hands back a plain permission request,
+     * which only an activity's result registry knows how to start (starting it as an activity finds nothing, seen
+     * on the phone 2026-11-28). It's asked here the way that registry asks it, and Android shows Health Connect's
+     * screen. Before Android 14 the intent opens Health Connect's screen itself.
+     */
     private fun askForPermissions(result: MethodChannel.Result) {
         val screen = activity
         if (screen == null) {
@@ -97,7 +105,13 @@ class HealthConnectPlugin :
         pendingAsk?.success(false) // an earlier ask that never came back: answer it, so it doesn't hang
         pendingAsk = result
         try {
-            screen.startActivityForResult(contract.createIntent(screen, permissions), askRequestCode)
+            val intent = contract.createIntent(screen, permissions)
+            if (intent.action == permissionRequestAction) {
+                val asked = intent.getStringArrayExtra(permissionRequestExtra) ?: permissions.toTypedArray()
+                screen.requestPermissions(asked, askRequestCode)
+            } else {
+                screen.startActivityForResult(intent, askRequestCode)
+            }
         } catch (problem: Exception) {
             pendingAsk = null
             result.error("healthConnect", describe(problem), null)
@@ -106,14 +120,31 @@ class HealthConnectPlugin :
 
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?): Boolean {
         if (requestCode != askRequestCode) return false
-        val granted = try {
-            contract.parseResult(resultCode, data)
-        } catch (_: Exception) {
-            emptySet()
-        }
-        pendingAsk?.success(granted.containsAll(permissions))
-        pendingAsk = null
+        answerAsk()
         return true
+    }
+
+    override fun onRequestPermissionsResult(
+        requestCode: Int, permissions: Array<out String>, grantResults: IntArray,
+    ): Boolean {
+        if (requestCode != askRequestCode) return false
+        answerAsk()
+        return true
+    }
+
+    /** The ask came back: Health Connect says whether all three are allowed now, whichever way the answer came. */
+    private fun answerAsk() {
+        val waiting = pendingAsk ?: return
+        pendingAsk = null
+        scope.launch {
+            val allowed = try {
+                withContext(Dispatchers.IO) { client().permissionController.getGrantedPermissions() }
+                    .containsAll(permissions)
+            } catch (_: Exception) {
+                false
+            }
+            waiting.success(allowed)
+        }
     }
 
     /** Each local day from `from` to `to` (both included), with Health Connect's totals, null for what it has none of. */
@@ -166,10 +197,12 @@ class HealthConnectPlugin :
         activityBinding = binding
         activity = binding.activity
         binding.addActivityResultListener(this)
+        binding.addRequestPermissionsResultListener(this)
     }
 
     private fun detach() {
         activityBinding?.removeActivityResultListener(this)
+        activityBinding?.removeRequestPermissionsResultListener(this)
         activityBinding = null
         activity = null
     }
@@ -182,5 +215,9 @@ class HealthConnectPlugin :
             HealthPermission.getReadPermission(TotalCaloriesBurnedRecord::class),
         )
         private val contract = PermissionController.createRequestPermissionResultContract()
+
+        /** androidx.activity's plain permission request, as ActivityResultContracts.RequestMultiplePermissions names it. */
+        private const val permissionRequestAction = "androidx.activity.result.contract.action.REQUEST_PERMISSIONS"
+        private const val permissionRequestExtra = "androidx.activity.result.contract.extra.PERMISSIONS"
     }
 }

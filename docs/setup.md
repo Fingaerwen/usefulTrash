@@ -215,12 +215,14 @@ backup exists (the PC view's Back up now, skipped on 2026-10-28 because of a bug
 Your changes from 2026-11-28, released together (plan HC1.4):
 - **Ambrosia 0.2-alpha** (`apps/diet/docs/plan.md` AM12): the day strip, opened entries, the protein shake, the water
   that adds itself, and the two fixes from section 8's check.
-- **Talon 0.6-alpha** (plan RT1.2, HC1.1 to HC1.3): the rest timer on every day you flick to, and your steps with
-  active and total calories read from Health Connect, where OHealth writes them.
+- **Talon 0.6-alpha** (plan RT1.2, HC1.1 to HC1.3): the rest timer on every day you flick to, and your steps and
+  total calories read from Health Connect, where OHealth writes them. OHealth doesn't write active calories there.
 
 Both are built, tested and committed, and a trial build of both passed every check (`--buildOnly`, nothing tagged
-or published), on the PC's Python 3.15 with the APKs carrying their own 3.14 (plan V2b). Before release day, a
-throwaway test app checks Health Connect on your phone over USB (section 9b).
+or published), on the PC's Python 3.15 with the APKs carrying their own 3.14 (plan V2b). A throwaway test app
+checked Health Connect on your phone over USB on 2026-11-28 (plan HC1.4): its permission screen needed a fix for
+Android 14 and newer, steps match OHealth to the step, the total includes resting calories, active calories never
+come, and a day OHealth hadn't handed over yet came through once OHealth was opened.
 
 **Release day, at max effort (your rule), in order (plan 14c):**
 1. **Both apps have synced:** open Talon and Ambrosia on the phone, and neither shows `N waiting` beside the date.
@@ -239,9 +241,9 @@ throwaway test app checks Health Connect on your phone over USB (section 9b).
 **Then on the phone** (anything that looks wrong: ⋮ → Problems → **Copy**, and paste it to me):
 1. **The updates:** ⋮ → Problems says `Talon 0.6-alpha · schema 4` and `Ambrosia 0.2-alpha · schema 4`, with the
    same data and still signed in.
-2. **Health Connect:** on Talon's Today, the steps card has **Read from Health Connect**. Tap it and allow steps,
-   active calories and total calories. The card then says `STEPS SO FAR` with `Active … kcal · Total … kcal`,
-   matching OHealth (open OHealth first so it has handed over today's numbers). The ✎ is gone on those days.
+2. **Health Connect:** on Talon's Today, the steps card has **Read from Health Connect**. Tap it, turn on
+   **Allow all** and tap **Allow**. The card then says `STEPS SO FAR` with `Total … kcal`, its steps matching
+   OHealth (open OHealth first so it has handed over today's numbers). The ✎ is gone on those days.
 3. **A late sync:** open OHealth, wait a little, then come back to Talon (at least a minute after the last time): a
    day OHealth updated shows the new numbers. Week has **Steps and calories** under the calendar.
 4. **The rest timer on another day:** flick to another day in Talon's strip, tick a set: the rest timer runs at the

@@ -1,8 +1,9 @@
 """Steps and calories from Health Connect (plan HC1.1 to HC1.4): what Talon read, which days that changes, and how
 far back it reads.
 
-OHealth writes your steps, active calories and total calories (active and resting) to Android's Health Connect, and
-Talon reads each day's totals from there whenever it opens or comes back on screen (HC1.2). OHealth often hands its
+OHealth writes your steps and total calories (active and resting) to Android's Health Connect, and Talon reads each
+day's totals from there whenever it opens or comes back on screen (HC1.2). Active calories are read too, but OHealth
+doesn't write them (seen on the phone, HC1.4), so they stay empty until an app does. OHealth often hands its
 data over late, only once it's opened itself, so every read covers the last 7 days again and a day's numbers are
 replaced when they've changed. The first read covers 30 days, as far back as Health Connect lets an app read
 without its extra history permission. Health Connect's numbers replace steps you typed (HC1.3).
