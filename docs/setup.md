@@ -212,6 +212,13 @@ backup exists (the PC view's Back up now, skipped on 2026-10-28 because of a bug
     shows it with Undo.
 
 ## 9. Talon 0.6-alpha and Ambrosia 0.2-alpha with cloud upgrade 004, in order, and their check on your phone
+**Done on 2026-11-29, at max effort:** the backup check (2: both apps backed up the day before), upgrade 004 (3:
+`upgrade 004 done`) and the release run (4): both apps tagged at `aaa1c06`, and the site with both new PC views and
+the privacy page's Health Connect section. 5, the GitHub releases, is held at your request until after your next
+Ambrosia changes. Until then the phone keeps Talon 0.5-alpha and Ambrosia 0.1-alpha, which sync fine with the new
+cloud (plan UP1.1). Check 1 (nothing waiting) before the phone updates. The next Ambrosia release needs a new version,
+since `ambrosia-v0.2-alpha` is taken.
+
 Your changes from 2026-11-28, released together (plan HC1.4):
 - **Ambrosia 0.2-alpha** (`apps/diet/docs/plan.md` AM12): the day strip, opened entries, the protein shake, the water
   that adds itself, and the two fixes from section 8's check.
