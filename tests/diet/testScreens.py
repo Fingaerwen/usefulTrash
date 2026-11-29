@@ -75,6 +75,9 @@ def everyScreen(app, loop):
     app.openShake()
     drawn(app)  # the protein shake (AM12.3)
     app.openAdd("lunch")
+    app.openCopy()
+    drawn(app)  # Copy a meal with nothing to copy yet (AM14.2)
+    app.openAdd("lunch")
     loop.run_until_complete(app.search("nutella"))
     drawn(app)
     loop.run_until_complete(app.useBarcode("3017620422003"))
@@ -367,3 +370,24 @@ def testTheWaterEditorOpensInTheCardsOwnRow(loop):
     redraw(card)
     press(find(card, "Save", "Button"))
     assert app.model.today.waterMl == 1100 and app.state.water[app.localToday()] == 500
+
+
+def testCopyingAMealThroughTheScreens(loop):
+    """AM14.2: + on a meal, Copy a meal, tap yesterday's breakfast, and it's in today's lunch."""
+    app = makeApp()
+    app.openAdd("breakfast")
+    loop.run_until_complete(app.useBarcode("3017620422003"))
+    loop.run_until_complete(app.saveAmount("servings", 2, "breakfast"))
+    app.clock.advance(days=1)
+    app.refresh()
+    root = drawn(app)
+    press(find(root, "Add to Lunch", "IconButton"))
+    root = drawn(app)
+    press(find(root, "Copy a meal from another day"))
+    root = drawn(app)
+    texts = visibleTexts(root)
+    assert "Copy into Lunch" in texts and "Yesterday · Breakfast" in texts and "162 kcal · 2 g protein" in texts
+    press(find(root, "Copy Yesterday · Breakfast"))
+    root = drawn(app)
+    assert app.model.screen == "main" and "162 kcal · 2 g protein" in visibleTexts(root)  # today's lunch now
+

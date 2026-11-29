@@ -215,6 +215,52 @@ def dayTotal(logs: Iterable[LoggedFood], date: dt.date) -> Values:
     return total(log.values for log in logs if log.date == date)
 
 
+# --- Copy a meal (AM14.2) -----------------------------------------------------------------------
+
+copyDays = 14  # how far back Copy a meal looks, the day you're adding to included
+
+
+@dataclass(frozen=True, slots=True)
+class PastMeal:
+    """A meal you could copy (AM14.2): its day, which meal, and what was in it, in the order you logged it."""
+
+    date: dt.date
+    meal: str
+    entries: tuple[LoggedFood, ...]
+
+    @property
+    def values(self) -> Values:
+        return total(entry.values for entry in self.entries)
+
+
+def _sameFoods(entries: tuple[LoggedFood, ...]) -> tuple:
+    """What makes two meals the same to copy: they look the same on the list, the same foods by name in the same
+    amounts (in any order) and the same kcal."""
+    return (tuple(sorted((entry.title, round(entry.grams, 1)) for entry in entries)),
+            round(total(entry.values for entry in entries).kcal))
+
+
+def mealsToCopy(logs: Iterable[LoggedFood], onto: dt.date, meal: str, days: int = copyDays) -> list[PastMeal]:
+    """The meals with food from `onto` and the days before it, `days` in all, to copy into `meal` on `onto`
+    (AM14.2). The newest day first, and in a day the meal you're adding to first, then the day's order. The meal
+    you're adding to isn't one on its own day, and a meal with the same foods and amounts as a newer one is left out,
+    so a breakfast you have every day shows once."""
+    first = onto - dt.timedelta(days=days - 1)
+    recent = [log for log in logs if first <= log.date <= onto]
+    order = sorted(meals, key=lambda name: (name != meal, meals.index(name)))
+    found: list[PastMeal] = []
+    seen: set[tuple] = set()
+    for date in sorted({log.date for log in recent}, reverse=True):
+        day = byMeal(recent, date)
+        for name in order:
+            entries = day[name]
+            if not entries or (date == onto and name == meal) or _sameFoods(entries) in seen:
+                continue
+            seen.add(_sameFoods(entries))
+            found.append(PastMeal(date, name, entries))
+    return found
+
+
 # --- Your foods: Recent and search ----------------------------------------------------------------
 
 @dataclass(frozen=True, slots=True)

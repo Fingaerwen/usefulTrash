@@ -97,6 +97,22 @@ class AmbrosiaActions:
         await self.store.saveRows(edits)
         return logId
 
+    async def copyMeal(self, logIds: Sequence[str], date: dt.date, meal: str) -> int:
+        """Copy a meal (AM14.2): the same foods and amounts again, each entry as it was logged (its values, amount
+        and portion, a shake with its own protein), into `meal` on `date`, in the same order. Its foods are yours
+        already, so only new food logs are written, in one save. Returns how many."""
+        if meal not in meals:
+            raise ActionRefused("That isn't one of the day's meals.")
+        rows = [row for row in (self.state.row("foodLogs", logId) for logId in logIds)
+                if row is not None and not row["deleted"]]
+        if not rows:
+            raise ActionRefused("That meal is gone.")
+        now = self.clock()
+        await self.store.saveRows([("foodLogs", dict(row, id=newRowId(), date=date, meal=meal,
+                                                     loggedAt=now + dt.timedelta(microseconds=index)))
+                                   for index, row in enumerate(rows)])
+        return len(rows)
+
     async def saveLabel(self, food: Food) -> Food:
         """A food typed from its label (AM2.3), saved as one of your foods so the next scan finds it. A barcode's
         food keeps its ID, so typing over a wrong Open Food Facts entry corrects it."""

@@ -16,6 +16,7 @@ from ambrosia.rules.foods import (
     dayTotal,
     foodRowId,
     gramsFor,
+    mealsToCopy,
     searchYourFoods,
     yourFoods,
 )
@@ -136,3 +137,37 @@ def testFinnishWeighedPacksAreFoundByTheirItem():
     assert checkDigitFits(weighedPack("2301234505230")[0])
     for other in ("2000000000008", "2212345678904", "3017620422003", "20123451", "212345678901"):
         assert weighedPack(other) is None
+
+
+def testMealsToCopyNewestFirstWithTheMealYoureAddingToFirstInADay():
+    """AM14.2: the last 14 days' meals, the newest day first, and in a day the meal being added to first."""
+    tuesday = monday + dt.timedelta(days=1)
+    logs = [logged(chicken, 200, "lunch", at(12, day=monday), "a", monday),
+            logged(skyr, 150, "breakfast", at(8, day=monday), "b", monday),
+            logged(skyr, 300, "breakfast", at(8, day=tuesday), "c", tuesday),
+            logged(chicken, 250, "dinner", at(18, day=tuesday), "d", tuesday)]
+    found = mealsToCopy(logs, tuesday, "dinner")
+    assert [(meal.date, meal.meal) for meal in found] == [(tuesday, "breakfast"), (monday, "breakfast"),
+                                                         (monday, "lunch")]  # Tuesday's dinner is the one
+    found = mealsToCopy(logs, tuesday + dt.timedelta(days=1), "lunch")
+    assert [(meal.date, meal.meal) for meal in found] == [(tuesday, "breakfast"), (tuesday, "dinner"),
+                                                         (monday, "lunch"), (monday, "breakfast")]
+    assert found[2].values.kcal == pytest.approx(224) and found[2].entries[0].logId == "a"
+
+
+def testMealsToCopyLooksBack14DaysAndShowsTheSameMealOnce():
+    """AM14.2: a breakfast you have every day shows once, the newest. Days after the one you're adding to and more
+    than 14 days back aren't in it."""
+    day = lambda offset: monday + dt.timedelta(days=offset)
+    logs = [logged(skyr, 150, "breakfast", at(8, day=day(n)), f"s{n}", day(n)) for n in range(20)]
+    logs.append(logged(skyr, 200, "breakfast", at(8, day=day(2)), "other", day(2)))  # day 2 had more skyr
+    found = mealsToCopy(logs, day(10), "lunch")
+    assert [(meal.date, len(meal.entries)) for meal in found] == [(day(10), 1), (day(2), 2)]
+    assert found[0].entries[0].logId == "s10"
+    assert [meal.date for meal in mealsToCopy(logs, day(19), "lunch")] == [day(19)]  # day 2 is 17 days back
+    assert mealsToCopy(logs, day(10) - dt.timedelta(days=30), "lunch") == []
+    twin = Food("f3", "label", skyr.name, skyr.per100, skyr.brand)  # typed again from the label: looks the same
+    logs.append(logged(twin, 150, "lunch", at(12, day=day(9)), "twin", day(9)))
+    assert [(meal.date, meal.meal) for meal in mealsToCopy(logs, day(10), "lunch")] == [(day(10), "breakfast"),
+                                                                                       (day(2), "breakfast")]
+

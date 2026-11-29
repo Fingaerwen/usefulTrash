@@ -2,6 +2,7 @@
 
     ←  Add to Lunch                 Add: Scan · Search · Recent (the PC view: search and a typed barcode)
     ┌ Protein shake  30 g of your powder · 24 g protein · 120 kcal   + ┐   premade (AM12.3), screens/shake.py
+    ┌ Copy a meal    Log another day's meal again                    › ┐   (AM14.2)
     [ Search foods: chicken breast ]
     YOUR FOODS        Chicken breast strips…       112 kcal · … · eaten 12 times   +
     GENERIC (FINELI, OFFLINE)                      Chicken breast with skin … · Broileri, rintaleike, nahkoineen
@@ -12,13 +13,17 @@
     Breakfast  Lunch  Dinner  Snacks               [ + Add to Lunch ]   (something logged: [ Save ] [ Delete ])
 
     ←  Type it from the label                     name, brand, per 100 g (or ml), serving and pack size
+
+    ←  Copy into Lunch                            the last 14 days' meals, newest first, Lunch first in a day
+    ┌ Yesterday · Lunch            553 kcal · 54 g protein   ⧉ ┐   a tap logs the same foods and amounts
+    │ Chicken breast strips without skin 200 g · Rice 250 g     │
 """
 
 import flet as ft
 
 from ambrosia.model import Found
-from ambrosia.rules.foods import FoodProblem, gramsFor, mealNames, meals, packText
-from ambrosia.screens.common import Notice, backButton, dayText
+from ambrosia.rules.foods import FoodProblem, PastMeal, copyDays, gramsFor, mealNames, meals, packText
+from ambrosia.screens.common import Notice, backButton, dayText, dayWords, kcalText, shortDay
 from ambrosia.sources.genericFoods import credit as genericCredit
 from ambrosia.sources.openFoodFacts import credit as packagedCredit
 from ambrosia.sources.sKaupat import credit as shopCredit
@@ -49,7 +54,7 @@ def _forWhen(app, model) -> str | None:
 def AddScreen(app, model):
     meal = mealNames.get(model.addMeal, "")
     parts: list[ft.Control] = [header(f"Add to {meal}", _forWhen(app, model), leading=backButton(app)),
-                               Notice(app, model), shakeCard(app, model)]
+                               Notice(app, model), shakeCard(app, model), copyCard(app)]
     if app.mode == "phone":
         parts.append(segments([("scan", "Scan"), ("search", "Search"), ("recent", "Recent")], model.addMode,
                               app.setAddMode))
@@ -80,6 +85,50 @@ def shakeCard(app, model) -> ft.Container:
                          f"{values.kcal:g} kcal")], spacing=2, expand=True),
         ft.Icon(ft.Icons.ADD, size=20, color=ft.Colors.OUTLINE)], spacing=14),
         on_click=lambda e: app.openShake(), tooltip="Add a protein shake")])
+
+
+def copyCard(app) -> ft.Container:
+    """Copy a meal (AM14.2): another day's meal, the same foods and amounts, into this one."""
+    return listCard([listRow(ft.Row([
+        ft.Icon(ft.Icons.CONTENT_COPY_OUTLINED, size=22, color=ft.Colors.ON_SURFACE_VARIANT),
+        ft.Column([ft.Text("Copy a meal", size=15, weight=ft.FontWeight.W_600),
+                   faint("Log another day's meal again")], spacing=2, expand=True),
+        ft.Icon(ft.Icons.CHEVRON_RIGHT, size=20, color=ft.Colors.OUTLINE)], spacing=14),
+        on_click=lambda e: app.openCopy(), tooltip="Copy a meal from another day")])
+
+
+@ft.component
+def CopyScreen(app, model):
+    """Copy a meal (AM14.2): the meals of the last 14 days, newest first and the meal being added to first in a day,
+    each once. A tap logs the same foods and amounts into the meal and day you came from."""
+    meal = mealNames.get(model.addMeal, "")
+    today = app.localToday()
+    parts: list[ft.Control] = [header(f"Copy into {meal}", _forWhen(app, model), leading=backButton(app)),
+                               Notice(app, model)]
+    if not model.copyMeals:
+        parts.append(faint(f"Nothing eaten in the last {copyDays} days to copy."))
+    for past in model.copyMeals:
+        parts.append(pastMealCard(app, past, today))
+    return screen(parts)
+
+
+def pastMealCard(app, past: PastMeal, today) -> ft.Container:
+    """One meal to copy: its day and meal, its kcal and protein, and what was in it."""
+    words = dayWords(past.date, today)
+    when = words.capitalize() if words in ("today", "yesterday", "tomorrow") else shortDay(past.date)
+    name = mealNames[past.meal]
+
+    async def copy(e):
+        await app.copyMeal(past)
+
+    foods = [ft.Row([ft.Text(entry.title, size=13, max_lines=1, overflow=ft.TextOverflow.ELLIPSIS, expand=True),
+                     faint(entry.shortAmount)], spacing=8) for entry in past.entries]
+    return listCard([listRow(ft.Column([
+        ft.Row([ft.Column([ft.Text(f"{when} · {name}", size=15, weight=ft.FontWeight.W_600),
+                           faint(f"{kcalText(past.values.kcal)} · {past.values.proteinG:.0f} g protein")],
+                          spacing=2, expand=True),
+                ft.Icon(ft.Icons.CONTENT_COPY_OUTLINED, size=20, color=ft.Colors.OUTLINE)], spacing=10),
+        *foods], spacing=6), on_click=copy, tooltip=f"Copy {when} · {name}")])
 
 
 def resultsCard(app, found: tuple[Found, ...]) -> ft.Container:

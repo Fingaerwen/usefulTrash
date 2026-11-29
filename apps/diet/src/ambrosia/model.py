@@ -6,7 +6,7 @@ from dataclasses import dataclass, field
 
 import flet as ft
 
-from ambrosia.rules.foods import Food, LoggedFood
+from ambrosia.rules.foods import Food, LoggedFood, PastMeal
 from ambrosia.rules.shake import ShakeValues, placeholder
 from ambrosia.rules.targets import FileCheck
 from ambrosia.rules.today import DayView
@@ -91,8 +91,8 @@ class LabelDraft:
 class AppModel:
     """Everything the screens show. Fields are replaced, never changed in place, so each change redraws."""
 
-    screen: str = "starting"  # starting, signIn, downloading, main, add, amount, label, shake, importTargets,
-    # history, problems or failed
+    screen: str = "starting"  # starting, signIn, downloading, main, add, amount, label, shake, copy,
+    # importTargets, history, problems or failed
     tab: str = "today"  # phone: today, week, targets. The PC view also history, backup
     busy: str = ""  # what's running right now ("Signing in…"). Buttons wait while it's set
     notice: str = ""  # a message shown once, like a refused entry or a sign-in problem
@@ -122,6 +122,7 @@ class AppModel:
     shake: ShakeDraft | None = None  # the protein shake screen (AM12.3)
     shakeValues: ShakeValues = placeholder  # your shake's values a serving, as set in the app
     shakeIsPlaceholder: bool = True  # they're still the placeholders: the screen asks you to set yours
+    copyMeals: tuple[PastMeal, ...] = ()  # Copy a meal (AM14.2): the recent meals to copy into the one being added to
     # A targets file being imported (4f)
     targetsCheck: FileCheck | None = None
     targetsData: dict | None = field(default=None, repr=False)

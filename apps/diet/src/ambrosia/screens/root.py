@@ -4,7 +4,7 @@ content kept to a readable width in the middle. Everything sits on Ambrosia's ba
 
 import flet as ft
 
-from ambrosia.screens.addFood import AddScreen, AmountScreen, LabelScreen
+from ambrosia.screens.addFood import AddScreen, AmountScreen, CopyScreen, LabelScreen
 from ambrosia.screens.backup import BackupTab
 from ambrosia.screens.common import (
     DownloadingScreen,
@@ -46,6 +46,7 @@ def AmbrosiaApp(app, model):
     screens = {"starting": StartingScreen, "failed": FailedScreen, "signIn": SignInScreen,
                "downloading": DownloadingScreen, "main": PcMain if app.mode == "pc" else PhoneMain,
                "add": AddScreen, "amount": AmountScreen, "label": LabelScreen, "shake": ShakeScreen,
+               "copy": CopyScreen,
                "importTargets": ImportTargetsScreen,
                "history": HistoryScreen, "problems": ProblemsScreen}
     body = screens.get(model.screen, StartingScreen)(app, model)

@@ -15,7 +15,7 @@ import flet as ft
 from ambrosia.actions import ActionRefused, AmbrosiaActions
 from ambrosia.model import AppModel, Found, LabelDraft, Picked, SearchResults, ShakeDraft, appName, appVersion
 from ambrosia.rules.barcodes import cleanBarcode, isShopCode, weighedPack
-from ambrosia.rules.foods import Food, LoggedFood, UsedFood, Values, searchYourFoods
+from ambrosia.rules.foods import Food, LoggedFood, PastMeal, UsedFood, Values, mealsToCopy, searchYourFoods
 from ambrosia.rules.shake import ShakeValues, isShake, loggedProtein, placeholder, shakeFoodId, shakeValues
 from ambrosia.rules.targets import FileCheck, readTargetsFile, targetsFromJson
 from ambrosia.rules.week import mondayOf
@@ -134,6 +134,8 @@ class AmbrosiaBase:
         stored = self.state.foods.get(shakeFoodId(self.userId)) if self.userId else None
         self.model.shakeValues = shakeValues(stored)
         self.model.shakeIsPlaceholder = self.model.shakeValues == placeholder
+        if self.model.screen == "copy":
+            self.model.copyMeals = self._mealsToCopy()
         self.model.bulkCheck = self.state.bulkCheckView(today, self.dismissedCheck())
         self.model.applyReady = self.syncedToday()
         self.afterRefresh()
@@ -197,7 +199,7 @@ class AmbrosiaBase:
         elif self.model.screen == "shake":
             self.model.shake = None
             self.model.screen = "add"
-        elif self.model.screen in ("amount", "label"):
+        elif self.model.screen in ("amount", "label", "copy"):
             self.model.screen = "add"
         elif self.model.screen == "add" and self.model.historyDay is not None:
             self.model.screen = "history"
@@ -359,6 +361,22 @@ class AmbrosiaBase:
                 if isShake(found.food.foodId, self.userId) else  # the same flavour again (AM12.3)
                 self.actions.logFood(date, self.model.addMeal, found.food, last.portion, count))
         if await self._act(work):
+            self.model.screen = "history" if self.model.historyDay is not None else "main"
+
+    def _mealsToCopy(self) -> tuple[PastMeal, ...]:
+        return tuple(mealsToCopy(self.state.logs, self.model.addDate or self.localToday(), self.model.addMeal))
+
+    def openCopy(self) -> None:
+        """Copy a meal on the add screen (AM14.2): the last 14 days' meals, to copy into the one being added to."""
+        self.model.copyMeals = self._mealsToCopy()
+        self.model.notice = ""
+        self.model.screen = "copy"
+
+    async def copyMeal(self, past: PastMeal) -> None:
+        """A meal tapped in Copy a meal: the same foods and amounts go into the meal and day being added to."""
+        date = self.model.addDate or self.localToday()
+        if await self._act(self.actions.copyMeal([entry.logId for entry in past.entries], date, self.model.addMeal)):
+            self.model.copyMeals = ()
             self.model.screen = "history" if self.model.historyDay is not None else "main"
 
     async def saveAmount(self, portion: str, count: float, meal: str) -> None:

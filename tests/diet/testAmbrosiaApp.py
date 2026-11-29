@@ -555,3 +555,69 @@ def testTheReadableHistoryHasEachDaysWholeWater(clock):
     days = app.state.historyFiles(today)["days.csv"].splitlines()
     assert days[1].startswith(f"{today - dt.timedelta(days=1)},") and days[1].endswith(",1300")
     assert days[2].startswith(f"{today},") and days[2].endswith(",850")
+
+
+def testCopyAMealLogsTheSameFoodsAndAmountsIntoTheMealYoureAddingTo(clock):
+    """AM14.2: each entry as it was logged, in the same order, into the meal and day being added to. A shake keeps
+    its own protein and brings its water. The meal it came from stays as it was."""
+    app = makeApp(clock)
+    app.openAdd("breakfast")
+    run(app.useBarcode("3017620422003"))
+    run(app.saveAmount("servings", 2, "breakfast"))
+    clock.advance(minutes=5)
+    app.openAdd("breakfast")
+    app.openShake()
+    run(app.saveShakeEntry(27, "breakfast"))
+    clock.advance(days=1)
+    tuesday = app.localToday()
+    app.openAdd("lunch")
+    app.openCopy()
+    assert app.model.screen == "copy"
+    [past] = app.model.copyMeals
+    assert (past.date, past.meal, len(past.entries)) == (monday, "breakfast", 2)
+    run(app.copyMeal(past))
+    assert app.model.screen == "main" and app.model.copyMeals == ()
+    copied = sorted((row for row in live(app, "foodLogs") if row["date"] == tuesday), key=lambda row: row["loggedAt"])
+    original = sorted((row for row in live(app, "foodLogs") if row["date"] == monday), key=lambda row: row["loggedAt"])
+    columns = ("foodId", "portion", "portionCount", "grams", "name", "brand", "unit", "kcal", "proteinG", "fatG", "carbsG")
+    assert [[row[column] for column in columns] for row in copied] == [[row[column] for column in columns]
+                                                                      for row in original]
+    assert [row["meal"] for row in copied] == ["lunch", "lunch"] and len(original) == 2
+    assert {row["id"] for row in copied}.isdisjoint(row["id"] for row in original)
+    assert app.model.today.eaten.proteinG == pytest.approx(27 + 30 * 0.063)  # the shake's own 27 g came along
+    assert app.model.today.water.shakes == 1 and app.model.today.waterMl == 600
+
+
+def testCopyAMealIntoADayInHistoryAndBack(clock):
+    """AM14.2: from History's day editor the copy goes to that day and back to it, and back from the list leads to
+    the add screen."""
+    app = makeApp(clock, mode="pc")
+    app.openAdd("dinner")
+    run(app.useBarcode("3017620422003"))
+    run(app.saveAmount("grams", 50, "dinner"))
+    clock.advance(days=3)
+    app.openHistory()
+    app.editDay(monday + dt.timedelta(days=1))
+    app.openAdd("lunch", monday + dt.timedelta(days=1))
+    app.openCopy()
+    app.back()
+    assert app.model.screen == "add"
+    app.openCopy()
+    [past] = app.model.copyMeals  # Monday's dinner, the day before the one being edited
+    run(app.copyMeal(past))
+    assert app.model.screen == "history"
+    assert [row["grams"] for row in live(app, "foodLogs") if row["date"] == monday + dt.timedelta(days=1)] == [50]
+
+
+def testCopyingAMealThatsGoneIsRefused(clock):
+    app = makeApp(clock)
+    app.openAdd("breakfast")
+    run(app.useBarcode("3017620422003"))
+    run(app.saveAmount("grams", 50, "breakfast"))
+    app.openAdd("lunch")
+    app.openCopy()
+    [past] = app.model.copyMeals
+    run(app.deleteLog(past.entries[0].logId))
+    run(app.copyMeal(past))
+    assert app.model.notice == "That meal is gone." and app.model.screen == "copy"
+
