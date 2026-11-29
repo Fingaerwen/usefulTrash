@@ -52,7 +52,7 @@ class Phone:
         self.app = PhoneApp(config, str(self.folder), self.services, AppLog(str(self.folder), self.clock), self.clock,
                             lambda: self.clock().date(), cloud=self.cloud, drive=DriveApi(self.drive),
                             foodSource=OpenFoodFacts("0.1-alpha", net, clock=lambda: 1e12),
-                            shopSource=SKaupat("0.1-alpha", FakeSKaupat()))
+                            shopSource=SKaupat("0.1-alpha", FakeSKaupat()), zone=dt.UTC)
         self.run(self.app.start())
         return self.app
 
@@ -67,6 +67,11 @@ class Phone:
             self.app.syncLoop.stop()
         if self.app.store is not None:
             self.app.store.close()
+        pending = asyncio.all_tasks(self.loop)  # work beside the app, like the evening reminder's (AM14.3)
+        for task in pending:
+            task.cancel()
+        if pending:
+            self.loop.run_until_complete(asyncio.gather(*pending, return_exceptions=True))
         self.loop.close()
 
 
@@ -389,3 +394,80 @@ def testAPhoneOnAmbrosia02KeepsItsFoodsAndTakesFinelisNumber(phone, cloud, tmp_p
     phone.run(app.syncNow())
     row = cloud.rows["foods"][foodRowId(userA, fineliId=egg.fineliId)]
     assert (row["source"], row["fineliId"], row["name"]) == ("fineli", egg.fineliId, "Egg without shell")
+
+
+# --- The evening reminder (AM14.3) --------------------------------------------------------------
+
+def settled(phone: Phone):
+    """Lets the reminder's work beside the app finish, then what the phone's notifications were asked."""
+    app = phone.app
+    for name in ("remindersTask", "reminderTask"):
+        task = getattr(app, name, None)
+        if task is not None:
+            phone.run(asyncio.wait([task]))
+    if app.reminderTask is not None:  # one the permission's answer started
+        phone.run(asyncio.wait([app.reminderTask]))
+    return phone.services.notifier
+
+
+def eightPm(date: dt.date) -> int:
+    return round(dt.datetime.combine(date, dt.time(20), tzinfo=dt.UTC).timestamp() * 1000)
+
+
+def testTheEveningReminderSaysWhatsLeftAndMovesWithWhatYouLog(phone, cloud, clock):
+    bulk(cloud)
+    signedIn(phone)
+    app = phone.app
+    notifier = settled(phone)
+    assert notifier.asked == 1
+    assert notifier.left == [(eightPm(sixthDec), "Food left today", "3,200 kcal and 160 g protein left today")]
+    phone.run(app.actions.logFood(sixthDec, "breakfast", oats, "grams", 80))  # 303 kcal, 10.6 g protein
+    settled(phone)
+    assert notifier.left[-1] == (eightPm(sixthDec), "Food left today", "2,897 kcal and 149 g protein left today")
+    count = len(notifier.left)
+    app.refresh()  # nothing it says changed, so it isn't set again
+    settled(phone)
+    assert len(notifier.left) == count
+    clock.advance(hours=9, minutes=30)  # 20:30: tomorrow's, the whole target
+    app.refresh()
+    settled(phone)
+    assert notifier.left[-1] == (eightPm(sixthDec + dt.timedelta(days=1)), "Food left today",
+                                 "3,200 kcal and 160 g protein left today")
+
+
+def testARefreshOffTheAppsLoopHandsTheReminderToIt(phone, cloud):
+    """Flet runs onResume in a thread: the reminder is set on the app's loop all the same."""
+    import threading
+
+    bulk(cloud)
+    signedIn(phone)
+    app = phone.app
+    notifier = settled(phone)
+    phone.run(app.actions.logFood(sixthDec, "lunch", oats, "grams", 100))
+    settled(phone)
+    app.state.load({**app.rowsByTable(), "foodLogs": []})  # as if the entry were gone, seen from the thread
+    worker = threading.Thread(target=app.updateReminder)
+    worker.start()
+    worker.join()
+    phone.run(asyncio.sleep(0))  # the loop takes it over
+    settled(phone)
+    assert notifier.left[-1][2] == "3,200 kcal and 160 g protein left today"
+
+
+def testNoReminderWithoutPermissionAndNoneAfterSigningOut(phone, cloud):
+    bulk(cloud)
+    phone.services.notifier.allowed = False
+    signedIn(phone)
+    notifier = settled(phone)
+    assert notifier.asked == 1 and notifier.left == []
+    phone.run(phone.app.actions.logFood(sixthDec, "lunch", oats, "grams", 100))
+    settled(phone)
+    assert notifier.left == []
+    notifier.allowed = True
+    app = phone.restart()
+    app.syncLoop.stop()
+    settled(phone)
+    assert notifier.left and notifier.left[-1] is not None
+    phone.run(app.signOut())
+    assert notifier.left[-1] is None  # an account that isn't signed in gets no reminder
+

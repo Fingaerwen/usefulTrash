@@ -38,6 +38,9 @@ class WeighInNotifyPlugin :
     /** Reads a number argument as Int (Dart may send Int or Long). */
     private fun MethodCall.number(key: String): Int = (argument<Number>(key) ?: 0).toInt()
 
+    /** Reads a moment in milliseconds since 1970 (too big for an Int). */
+    private fun MethodCall.millis(key: String): Long = (argument<Number>(key) ?: 0).toLong()
+
     override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
         when (call.method) {
             "requestPermission" -> requestPermission(result)
@@ -77,12 +80,21 @@ class WeighInNotifyPlugin :
                 WeighInScheduler.cancelDaily(appContext)
                 result.success(true)
             }
+            "scheduleLeft" -> {
+                val at = WeighInScheduler.scheduleLeft(appContext, call.millis("atMillis"), call.text("title"), call.text("body"))
+                result.success(at?.let { WeighInScheduler.formatTime(it) })
+            }
+            "cancelLeft" -> {
+                WeighInScheduler.cancelLeft(appContext)
+                result.success(true)
+            }
             "getStatus" -> result.success(
                 mapOf(
                     "notificationsAllowed" to WeighInScheduler.notificationsAllowed(appContext),
                     "exactAlarms" to WeighInScheduler.canUseExactAlarms(appContext),
                     "weeklyNext" to WeighInScheduler.nextWeeklyMillis(appContext)?.let { WeighInScheduler.formatTime(it) },
                     "dailyNext" to WeighInScheduler.nextDailyMillis(appContext)?.let { WeighInScheduler.formatTime(it) },
+                    "leftNext" to WeighInScheduler.nextLeftMillis(appContext)?.let { WeighInScheduler.formatTime(it) },
                     "androidSdk" to Build.VERSION.SDK_INT,
                 )
             )

@@ -22,6 +22,8 @@ import java.util.Locale
  * Two repeating reminders, each in its own alarm slot: the weekly weigh-in and a daily one (the creatine
  * reminder, WD3.8). Each slot's settings are saved separately, so one never disturbs the other.
  * The rest timer's alert (RT1.1) has a slot of its own too: one-off, on the dot, in a channel that pops up.
+ * So has Ambrosia's evening reminder of the food left today (AM14.3): one-off at a set moment, replaced by every
+ * new one, kept until it goes off so a reboot before then sets it again, in its own channel.
  */
 object WeighInScheduler {
     private const val channelId = "weighIn"
@@ -44,6 +46,11 @@ object WeighInScheduler {
     const val kindDaily = "daily"
     const val kindOneOff = "oneOff"
     const val kindRest = "rest"
+    const val leftRequestCode = 5006
+    const val leftChannelId = "foodLeft"
+    const val leftChannelName = "Food left today"
+    private const val leftPrefsName = "weighInNotifyLeft"
+    const val kindLeft = "left"
 
     /** First moment matching the weekday/hour/minute that is strictly after [afterMillis] (local time, DST-safe). */
     fun nextWeeklyTrigger(isoWeekday: Int, hour: Int, minute: Int, afterMillis: Long): Calendar {
@@ -175,6 +182,52 @@ object WeighInScheduler {
         val alarmManager = context.getSystemService(AlarmManager::class.java)
         alarmManager.cancel(alarmIntent(context, restRequestCode, "", "", kindRest))
         NotificationManagerCompat.from(context).cancel(restRequestCode)
+    }
+
+    /** Ambrosia's evening reminder (AM14.3): replaces the one set before, and takes away its notification if it's
+     * showing, since what it said may be out of date. Kept until it goes off. Returns its time, or null if it's past. */
+    fun scheduleLeft(context: Context, atMillis: Long, title: String, body: String): Long? {
+        cancelLeft(context)
+        context.getSharedPreferences(leftPrefsName, Context.MODE_PRIVATE).edit()
+            .putBoolean("enabled", true)
+            .putLong("atMillis", atMillis)
+            .putString("title", title)
+            .putString("body", body)
+            .apply()
+        return rescheduleLeftFromPrefs(context)
+    }
+
+    /** Sets the evening reminder again from what's kept (after a reboot or an update). One whose moment passed while
+     * the phone was off is dropped: the app sets the next one when it opens. */
+    fun rescheduleLeftFromPrefs(context: Context): Long? {
+        val prefs = context.getSharedPreferences(leftPrefsName, Context.MODE_PRIVATE)
+        if (!prefs.getBoolean("enabled", false)) return null
+        val atMillis = prefs.getLong("atMillis", 0L)
+        if (atMillis <= System.currentTimeMillis()) {
+            prefs.edit().clear().apply()
+            return null
+        }
+        setAlarm(context, atMillis, leftRequestCode, prefs.getString("title", "") ?: "", prefs.getString("body", "") ?: "", kindLeft)
+        return atMillis
+    }
+
+    /** The evening reminder went off: nothing is kept, so a reboot doesn't bring it back. */
+    fun leftFired(context: Context) {
+        context.getSharedPreferences(leftPrefsName, Context.MODE_PRIVATE).edit().clear().apply()
+    }
+
+    /** Cancels the evening reminder, forgets it, and takes away its notification if it's showing. */
+    fun cancelLeft(context: Context) {
+        val alarmManager = context.getSystemService(AlarmManager::class.java)
+        alarmManager.cancel(alarmIntent(context, leftRequestCode, "", "", kindLeft))
+        context.getSharedPreferences(leftPrefsName, Context.MODE_PRIVATE).edit().clear().apply()
+        NotificationManagerCompat.from(context).cancel(leftRequestCode)
+    }
+
+    /** The evening reminder's planned time, or null. */
+    fun nextLeftMillis(context: Context): Long? {
+        val prefs = context.getSharedPreferences(leftPrefsName, Context.MODE_PRIVATE)
+        return if (prefs.getBoolean("enabled", false)) prefs.getLong("atMillis", 0L) else null
     }
 
     /** Remembers the daily schedule so it can be restored after reboot/update. */

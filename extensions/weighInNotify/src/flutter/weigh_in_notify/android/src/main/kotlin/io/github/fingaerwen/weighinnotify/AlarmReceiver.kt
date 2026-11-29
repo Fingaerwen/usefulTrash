@@ -25,6 +25,11 @@ class AlarmReceiver : BroadcastReceiver() {
             WeighInScheduler.kindRest -> WeighInScheduler.showNotification(context, title, body,
                 WeighInScheduler.restRequestCode, WeighInScheduler.restChannelId, WeighInScheduler.restChannelName,
                 NotificationManager.IMPORTANCE_HIGH) // pops up over whatever is on screen
+            WeighInScheduler.kindLeft -> {
+                WeighInScheduler.showNotification(context, title, body, WeighInScheduler.leftRequestCode,
+                    WeighInScheduler.leftChannelId, WeighInScheduler.leftChannelName)
+                WeighInScheduler.leftFired(context)
+            }
             else -> WeighInScheduler.showNotification(context, title, body, WeighInScheduler.oneOffRequestCode)
         }
     }

@@ -61,6 +61,17 @@ class WeighInNotify(ft.Service):
         """Stops the daily notification."""
         return await self._invoke_method(method_name="cancelDaily")
 
+    async def scheduleLeft(self, atMillis: int, title: str, body: str) -> str | None:
+        """Ambrosia's evening reminder of the food left today (AM14.3): one notification at `atMillis` (milliseconds
+        since 1970), in its own "Food left today" channel. Setting it again replaces it, and takes away the last one
+        if it's showing. Survives a reboot until it goes off. Returns the planned time, or None if it's past."""
+        return await self._invoke_method(
+            method_name="scheduleLeft", arguments={"atMillis": atMillis, "title": title, "body": body})
+
+    async def cancelLeft(self) -> bool:
+        """Stops the evening reminder, and takes away its notification if it's showing."""
+        return await self._invoke_method(method_name="cancelLeft")
+
     async def getStatus(self) -> dict:
         """Returns permission state, exact-alarm ability and the next planned weekly time (for debugging)."""
         return await self._invoke_method(method_name="getStatus")

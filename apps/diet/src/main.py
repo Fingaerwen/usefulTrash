@@ -36,10 +36,12 @@ class _PhoneServices:
         from barcodeScan import BarcodeScan
         from nativeGoogleSignIn import NativeGoogleSignIn
         from secureStore import SecureStore
+        from weighInNotify import WeighInNotify
 
         self.googleSignIn = NativeGoogleSignIn()
         self.secretStore = SecureStore()
         self.scanner = BarcodeScan()  # ZXing, inside the app (AM5.1)
+        self.notifier = WeighInNotify()  # the evening reminder of the food left today (AM14.3)
         self.clipboard = ft.Clipboard()
         self.filePicker = ft.FilePicker()
 

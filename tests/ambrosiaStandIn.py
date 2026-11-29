@@ -171,14 +171,37 @@ class FakeGoogleWindow:
         self.prefs.values[key] = json.dumps(answer)
 
 
+class FakeNotifier:
+    """weighInNotify: whether Ambrosia may notify, and the evening reminder it was asked for (AM14.3)."""
+
+    def __init__(self):
+        self.allowed = True
+        self.asked = 0
+        self.left: list[tuple | None] = []  # each reminder set (milliseconds, title, body), None for each cancel
+
+    async def requestPermission(self) -> bool:
+        self.asked += 1
+        return self.allowed
+
+    async def scheduleLeft(self, atMillis: int, title: str, body: str) -> str:
+        self.left.append((atMillis, title, body))
+        return "set"
+
+    async def cancelLeft(self) -> bool:
+        self.left.append(None)
+        return True
+
+
 class PhoneServices(Services):
-    """The phone's: the scanner, file picker and clipboard, Google's sign-in and the phone-locked secret store."""
+    """The phone's: the scanner, file picker and clipboard, Google's sign-in, the phone-locked secret store and the
+    notifications."""
 
     def __init__(self, account: str):
         from usefulShared.signIn.sessionKeeper import MemoryStore
 
         super().__init__()
         self.googleSignIn, self.secretStore = FakeGoogle(account), MemoryStore()
+        self.notifier = FakeNotifier()
 
 
 class StandInApp(AmbrosiaBase):

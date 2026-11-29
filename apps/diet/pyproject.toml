@@ -13,6 +13,7 @@ dependencies = [
     "usefulTrashNativeGoogleSignIn",
     "usefulTrashSecureStore",
     "usefulTrashBarcodeScan",
+    "usefulTrashWeighInNotify",  # Talon's notifications, here for the evening reminder (AM14.3)
 ]
 
 # Local packages: paths are relative to this folder, so the repo builds from wherever it's cloned.
@@ -22,6 +23,7 @@ usefulTrashShared = "../../shared"
 usefulTrashNativeGoogleSignIn = "../../extensions/nativeGoogleSignIn"
 usefulTrashSecureStore = "../../extensions/secureStore"
 usefulTrashBarcodeScan = "../../extensions/barcodeScan"
+usefulTrashWeighInNotify = "../../extensions/weighInNotify"
 
 [tool.flet]
 product = "Ambrosia"  # the name on the phone and the PC view's title (AM1.2)
