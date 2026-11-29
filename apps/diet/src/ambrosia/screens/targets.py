@@ -5,7 +5,7 @@ import, the new file next to the current targets, or its problems in plain words
 import flet as ft
 
 from ambrosia.rules.targets import DayTargets
-from ambrosia.screens.bulkCheck import changeText, outcomeText
+from ambrosia.screens.bulkCheck import changeText, checkName, outcomeText, rangeText
 from ambrosia.screens.common import Menu, Notice, backButton, dayText, shortDay
 from ambrosia.screens.look import (
     card,
@@ -58,7 +58,8 @@ def TargetsTab(app, model):
 
     changes = [changeRow(change) for change in view.changes] or [listRow(_row("Changes applied", "none yet"))]
     bulk = model.bulkCheck
-    check = ([listRow(_row("First block", f"from {dayText(view.firstBlockStart)}")),
+    check = ([listRow(_row("Aim", rangeText(bulk.settings))),
+              listRow(_row("First block", f"from {dayText(view.firstBlockStart)}")),
               listRow(ft.Text(outcomeText(bulk), size=14)),
               listRow(_row("Next check", shortDay(bulk.nextCheck)))] if view.firstBlockStart and bulk is not None
              else [listRow(_row("Bulk check", "off in this file"))])
@@ -67,7 +68,7 @@ def TargetsTab(app, model):
         Notice(app, model),
         dayCard("Training day", view.trainingDay, "fixed sessions, the flex day once trained", view.waterMl),
         dayCard("Rest day", view.restDay, "the other days", view.waterMl),
-        label("Bulk check"),
+        label(checkName(bulk.settings if bulk is not None else None)),
         listCard([*check, *changes]),
         button,
     ])
@@ -96,8 +97,8 @@ def ImportTargetsScreen(app, model):
                   dayCard("Rest day", current.restDay, current.name)]
     parts += [label("New"), dayCard("Training day", new.trainingDay, new.name, new.waterMl),
               dayCard("Rest day", new.restDay, new.name, new.waterMl),
-              faint(f"Bulk check from {dayText(new.bulkCheck.firstBlockStart)}" if new.bulkCheck
-                    else "No bulk check in this file: it's off.")]
+              faint(f"{checkName(new.bulkCheck)} from {dayText(new.bulkCheck.firstBlockStart)}, aiming at "
+                    f"{rangeText(new.bulkCheck)}" if new.bulkCheck else "No bulk check in this file: it's off.")]
     parts += [card(ft.Text(warning, size=14), raised=True) for warning in checked.warnings]
     parts.append(mainButton("Import", confirm, icon=ft.Icons.CHECK))
     return screen(parts)

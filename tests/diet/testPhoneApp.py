@@ -226,6 +226,34 @@ def testApplyWaitsForTodaysSyncThenAddsTheChange(phone, cloud, clock):
         "bigMissLow", 79.8, 80.0, None)
 
 
+def cutFile() -> dict:
+    """The example file as a cut (AM14.4): losing 0.5 to 0.7 kg a week, bigLossKg 3.4."""
+    cut = json.loads(json.dumps(targetsFile))
+    del cut["bulkCheck"]["bigGainKg"]
+    cut["bulkCheck"] |= {"rateKgPerWeek": {"min": -0.7, "max": -0.5}, "bigLossKg": 3.4}
+    return cut
+
+
+def testOnACutAGainIsABigMissAndApplyRemovesCalories(phone, cloud):
+    """AM14.4: 85.2 kg in the block ending 6 Dec against 85.0 four weeks earlier is a gain, so 250 kcal come off,
+    and the cloud takes the change as it takes a bulk's."""
+    bulkInCloud(cloud, cutFile(), (85.0, 85.0, 85.0, 85.0, 85.2, 85.2))
+    signedIn(phone)
+    app = phone.app
+    view = app.model.bulkCheck
+    assert (view.suggestion.reason, view.suggestion.kcal) == ("bigMissHigh", -250)
+    texts = phone.texts()
+    assert "Cut check: Remove 250 kcal a day?" in texts
+    assert "+0.20 kg against 4 weeks earlier: higher, on a cut a big miss." in texts
+    phone.run(app.syncNow())
+    phone.run(app.applySuggestion())
+    assert app.model.notice == "Removed 250 kcal a day from today."
+    assert app.model.today.targets.kcal == 2950 and app.model.today.targets.carbsG == 440 - 63
+    assert phone.run(app.syncNow()).sent == 1
+    [stored] = cloud.rows["targetChanges"].values()
+    assert (stored["reason"], stored["kcalChange"], stored["macroChangeG"]) == ("bigMissHigh", -250, -63)
+
+
 def testUndoTakesTheChangeBackAndTheSuggestionReturns(phone, cloud):
     bulk(cloud)
     signedIn(phone)

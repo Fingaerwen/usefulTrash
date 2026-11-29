@@ -27,7 +27,7 @@ import flet as ft
 
 from ambrosia.rules.foods import LoggedFood, mealNames, meals, total
 from ambrosia.rules.today import DayView, DayWater
-from ambrosia.screens.bulkCheck import blockLine, ruleText, suggestionTitle
+from ambrosia.screens.bulkCheck import blockLine, checkName, ruleText, suggestionTitle
 from ambrosia.screens.common import Banners, Menu, Notice, dayText, dayWords, kcalText, months, weekdays
 from ambrosia.screens.look import (
     big,
@@ -97,8 +97,9 @@ def DayStrip(app, model):
 
 @ft.component
 def BulkCheckBanner(app, model):
-    """The bulk check's suggestion (4g, AM3.3): the rule that fired with both blocks' averages and weigh-ins, Apply
-    and Not now. Nothing changes until you tap Apply, and Apply waits until Ambrosia has synced today."""
+    """The bulk check's suggestion (4g, AM3.3), the cut check's on a cut (AM14.4): the rule that fired with both
+    blocks' averages and weigh-ins, Apply and Not now. Nothing changes until you tap Apply, and Apply waits until
+    Ambrosia has synced today."""
     view = model.bulkCheck
     if view is None or view.suggestion is None:
         return ft.Container(visible=False)
@@ -109,7 +110,8 @@ def BulkCheckBanner(app, model):
 
     return card(ft.Column([
         ft.Row([ft.Icon(ft.Icons.MONITOR_WEIGHT_OUTLINED, size=20),
-                ft.Text(f"Bulk check: {suggestionTitle(chosen)}", size=16, weight=ft.FontWeight.W_600, expand=True)],
+                ft.Text(f"{checkName(view.settings)}: {suggestionTitle(chosen)}", size=16, weight=ft.FontWeight.W_600,
+                        expand=True)],
                spacing=12),
         ft.Text(ruleText(view, chosen), size=14),
         quiet(blockLine(view.check.block), size=13),

@@ -11,6 +11,7 @@ from ambrosia.rules.targets import (
     DayTargets,
     TargetsImport,
     dayKind,
+    importsFromRows,
     macroGrams,
     planWeekFromRow,
     readTargetsFile,
@@ -40,7 +41,7 @@ def changed(**edits) -> dict:
             target = target[key]
         last = [where, *keys][-1]
         if value is ...:
-            del target[last]
+            target.pop(last, None)
         else:
             target[last] = value
     return data
@@ -63,6 +64,81 @@ def testWithoutTheBulkCheckItsOff():
     """A file without the section switches the check off, for a cut, say (4f)."""
     checked = targetsFromJson(changed(bulkCheck=..., waterMl=...))
     assert checked.problems == () and checked.targets.bulkCheck is None and checked.targets.waterMl is None
+
+
+cutRange = {"min": -0.7, "max": -0.5}
+
+
+def cutFile(**edits) -> dict:
+    """The example as a cut (AM14.4): losing 0.5 to 0.7 kg a week, bigLossKg in place of bigGainKg."""
+    cut = {"bulkCheck__rateKgPerWeek": cutRange, "bulkCheck__bigGainKg": ..., "bulkCheck__bigLossKg": 3.4}
+    return changed(**(cut | edits))
+
+
+def testACutFileIsRead():
+    """AM14.4: a rate range at or below 0 is a cut, its big miss set by bigLossKg."""
+    checked = targetsFromJson(cutFile())
+    assert checked.problems == ()
+    settings = checked.targets.bulkCheck
+    assert settings.cut and (settings.rateMinKg, settings.rateMaxKg) == (-0.7, -0.5)
+    assert (settings.bigLossKg, settings.bigGainKg) == (3.4, None)
+    assert not targetsFromJson(example).targets.bulkCheck.cut
+    edge = targetsFromJson(cutFile(bulkCheck__rateKgPerWeek={"min": -0.5, "max": 0}))  # 0 itself is on a cut's side
+    assert edge.problems == () and edge.targets.bulkCheck.cut
+    lean = targetsFromJson(changed(bulkCheck__rateKgPerWeek={"min": 0, "max": 0.3}))  # and on a bulk's
+    assert lean.problems == () and not lean.targets.bulkCheck.cut
+
+
+@pytest.mark.parametrize("edits, problem", [
+    ({"bulkCheck__rateKgPerWeek": {"min": -0.1, "max": 0.3}}, '"bulkCheck.rateKgPerWeek" can\'t go across 0'),
+    ({"bulkCheck__bigLossKg": 3.0}, '"bulkCheck.bigLossKg" is for a cut'),
+    ({"bulkCheck__bigGainKg": 1.4}, '"bulkCheck.bigGainKg" must be more than 1.4 kg: gaining at 0.35 kg a week'),
+    ({"bulkCheck__bigGainKg": ...}, '"bulkCheck.bigGainKg" must be a number of kg from 0.1 to 5.'),
+    ({"bulkCheck__rateKgPerWeek": "fast", "bulkCheck__bigGainKg": ...},
+     '"bulkCheck.bigGainKg" (a bulk) or "bulkCheck.bigLossKg" (a cut) is missing'),
+])
+def testABulksBigMissProblems(edits, problem):
+    checked = targetsFromJson(changed(**edits))
+    assert checked.targets is None
+    assert any(problem in line for line in checked.problems), checked.problems
+
+
+@pytest.mark.parametrize("edits, problem", [
+    ({"bulkCheck__bigLossKg": ...}, '"bulkCheck.bigLossKg" must be a number of kg from 0.1 to 10: on a cut'),
+    ({"bulkCheck__bigGainKg": 2.0}, '"bulkCheck.bigGainKg" is for a bulk. On a cut'),
+    ({"bulkCheck__bigLossKg": 2.8}, '"bulkCheck.bigLossKg" must be more than 2.8 kg: losing at 0.7 kg a week, the most '
+                                    'rateKgPerWeek allows, makes 2.8 kg in bigMissWeeks (4)'),
+    ({"bulkCheck__bigLossKg": 12}, '"bulkCheck.bigLossKg" must be a number of kg from 0.1 to 10.'),
+    ({"bulkCheck__bigLossKg": "3"}, '"bulkCheck.bigLossKg" must be a number of kg from 0.1 to 10.'),
+])
+def testACutsBigMissProblems(edits, problem):
+    checked = targetsFromJson(cutFile(**edits))
+    assert checked.targets is None
+    assert any(problem in line for line in checked.problems), checked.problems
+
+
+def testACutsLimitIsMeasuredAgainstItsOwnSpan():
+    """8 weeks at up to 0.7 kg a week is 5.6 kg: 5.6 is refused, 5.7 is taken."""
+    assert targetsFromJson(cutFile(bulkCheck__bigMissWeeks=8, bulkCheck__bigLossKg=5.6)).targets is None
+    assert targetsFromJson(cutFile(bulkCheck__bigMissWeeks=8, bulkCheck__bigLossKg=5.7)).problems == ()
+
+
+def testAStoredFileIsReadTheWayItWasImported():
+    """A file imported before AM14.4 that today's rules refuse is read the way it was then, a bulk, so your targets
+    never vanish at an update. A new import of it is refused, and a file that was never readable stays left out."""
+    across = changed(bulkCheck__rateKgPerWeek={"min": -0.1, "max": 0.3})
+    cutLike = changed(bulkCheck__rateKgPerWeek=cutRange)  # a cut's range with a bulk's bigGainKg
+    tight = changed(bulkCheck__bigGainKg=1.0)  # less than 0.35 a week makes in 4 weeks
+    for data in (across, cutLike, tight):
+        assert targetsFromJson(data).targets is None
+        stored = targetsFromJson(data, stored=True)
+        assert stored.problems == () and not stored.targets.bulkCheck.cut
+        assert stored.targets.bulkCheck.bigGainKg == data["bulkCheck"]["bigGainKg"]
+    rows = [{"id": name, "deleted": False, "importedAt": moment, "effectiveDate": dt.date(2026, 10, 25),
+             "targetsJson": data} for name, data in (("across", across), ("cut", cutFile()),
+                                                    ("broken", changed(version=9)))]
+    assert [found.importId for found in importsFromRows(rows)] == ["across", "cut"]
+    assert targetsFromJson(cutFile(bulkCheck__bigGainKg=2.0), stored=True).targets is None  # never readable
 
 
 @pytest.mark.parametrize("edits, problem", [
@@ -161,12 +237,16 @@ def testTrainedMeansSomethingDoneInTalon():
     assert trainedDays(rows) == {day, day + dt.timedelta(2)}
 
 
-def testTheBriefsExampleAndTheExampleFileAreValid():
-    """apps/diet/plans/targetsFormat.md's example is what the app reads (and exampleTargets.json is it)."""
+def testTheBriefsExamplesAndTheExampleFileAreValid():
+    """apps/diet/plans/targetsFormat.md's examples are what the app reads: the bulk's first (exampleTargets.json is
+    it), then a cut's (AM14.4)."""
     import re
     from pathlib import Path
 
     brief = Path(__file__).resolve().parents[3] / "apps" / "diet" / "plans"
-    example = json.loads(re.search(r"```json\n(.*?)```", (brief / "targetsFormat.md").read_text(), re.S).group(1))
-    assert targetsFromJson(example).problems == () and targetsFromJson(example).warnings == ()
-    assert json.loads((brief / "exampleTargets.json").read_text()) == example
+    bulk, cut = [json.loads(block) for block in re.findall(r"```json\n(.*?)```", (brief / "targetsFormat.md").read_text(),
+                                                            re.S)]
+    for example in (bulk, cut):
+        assert targetsFromJson(example).problems == () and targetsFromJson(example).warnings == ()
+    assert json.loads((brief / "exampleTargets.json").read_text()) == bulk
+    assert not targetsFromJson(bulk).targets.bulkCheck.cut and targetsFromJson(cut).targets.bulkCheck.cut

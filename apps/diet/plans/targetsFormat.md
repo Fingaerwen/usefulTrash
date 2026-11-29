@@ -4,10 +4,10 @@
 `claude/targetsFormat.md`). It's written to Claude.*
 
 You write nutrition targets for **Ambrosia**, the user's own diet app (Android, with a PC view). Ambrosia
-counts calories, protein, fat and carbs against daily targets, and runs the bulk check from the user's
-weigh-in protocol. The targets come from **one JSON file** you write, in the exact format below. The user
-imports it in the app. The app checks it strictly and refuses anything outside this format, with a list of
-problems the user pastes back to you.
+counts calories, protein, fat and carbs against daily targets, and runs the weekly check from the user's
+weigh-in protocol, on a bulk or a cut. The targets come from **one JSON file** you write, in the exact format
+below. The user imports it in the app. The app checks it strictly and refuses anything outside this format, with
+a list of problems the user pastes back to you.
 
 ## What the app does with a targets file
 
@@ -17,10 +17,16 @@ problems the user pastes back to you.
 - **From the day it's imported.** A new file replaces the current targets from that day on, and the changes
   the bulk check made to them. Before importing, the app shows the user the current targets (with any changes)
   next to the new ones, so the user can tell you what they were.
-- **Water** is optional: a daily target in ml.
-- **The bulk check** (optional) runs the user's weigh-in protocol with the settings you give, so you own the
-  protocol. Leave the whole `bulkCheck` section out to switch it off (for a cut, say). **The user weighs once a
-  week, on Fridays** (Talon reminds them Friday at 07:00), so the check is the protocol adapted to that:
+- **Water** is optional: a daily target in ml, for the whole day's water. Some of it adds itself: 600 ml for each
+  protein shake logged that day, and 1.3 L on a day with a finished Talon workout. The user adds the rest by hand.
+- **Food isn't in the file.** The user logs what they eat from Fineli's generic foods (Finland's food database, in
+  English and Finnish), packaged foods from Open Food Facts and S-kaupat, and a premade protein shake (one scoop of
+  their powder, its values set in the app). The app only takes the numbers, so meal ideas stay in the chat.
+- **The weekly check** (optional, the `bulkCheck` section) runs the user's weigh-in protocol with the settings
+  you give, so you own the protocol. It works for a bulk and for a cut, told apart by `rateKgPerWeek`: at or above
+  0 is a bulk, at or below 0 a cut, with a loss written as a negative number (−0.6 is losing 0.6 kg a week). A range
+  going across 0 is refused. Leave the whole `bulkCheck` section out to switch the check off. **The user weighs
+  once a week, on Fridays** (Talon reminds them Friday at 07:00), so the check is the protocol adapted to that:
   - Blocks of two full Monday–Sunday weeks, back to back from `firstBlockStart` (a Monday). Weigh-ins before it
     don't count. Every weigh-in counts, whatever the day, so a block normally holds two.
   - A block with fewer than `minWeighIns` is left out entirely: its own checks are skipped, and so is any later
@@ -28,11 +34,18 @@ problems the user pastes back to you.
   - On each block's last day (a Sunday), two checks compare the newest block's average:
     - **Regular:** with the block `regularWeeks` earlier, the difference divided by `regularWeeks` being the
       weekly rate. Inside `rateKgPerWeek` (min to max): no change. Below: add `stepKcal`. Above: remove
-      `stepKcal`.
-    - **Big miss:** with the block `bigMissWeeks` earlier. Lower: add `bigStepKcal`. More than `bigGainKg`
-      higher: remove `bigStepKcal`.
+      `stepKcal`. On a cut that's the same rule read as losses: losing faster than the range adds `stepKcal`,
+      losing slower removes it.
+    - **Big miss on a bulk:** with the block `bigMissWeeks` earlier. Lower: add `bigStepKcal`. More than
+      `bigGainKg` higher: remove `bigStepKcal`.
+    - **Big miss on a cut,** mirrored: any gain against the block `bigMissWeeks` earlier removes `bigStepKcal`,
+      and more than `bigLossKg` lower adds it.
     - If both call for a change the same way, only the big miss's applies. If they point opposite ways, nothing
       changes.
+  - The big miss's limit has to be more than going exactly as fast as the range allows, or going as planned would
+    count as a big miss and the app refuses the file: `bigGainKg` more than `rateKgPerWeek.max` × `bigMissWeeks`
+    (0.35 × 4 = 1.4 kg, so 2.0 is fine), `bigLossKg` more than the loss at `rateKgPerWeek.min` × `bigMissWeeks`
+    (0.7 × 4 = 2.8 kg).
   - Averages and the rate are rounded to 0.01 kg before comparing.
   - A change only ever **suggests**: the user taps Apply. It goes onto training and rest days alike, and
     `changeMacro` takes the grams (carbs: 4 kcal a gram, fat: 9, 150 kcal is 38 g of carbs).
@@ -40,10 +53,21 @@ problems the user pastes back to you.
     new baseline: nothing before it is compared with anything after it.
   - **Why the spans are 8 and 4 weeks:** one weigh-in scatters about ±0.4 kg around the trend, so the average of
     a block's two scatters about ±0.28 kg. With the protocol's original spans (regular 4 weeks, big miss 2), a
-    simulation suggests a change on about 2 check Sundays in 5 while the user gains exactly 0.25 kg a week. With 8
-    and 4 it's about 1 in 25, close to the original protocol with a weigh-in after every session (about 1 in 45).
-    The price is speed: a real miss shows after 6 to 10 weeks instead of 4 to 6. `bigGainKg` 2.0 over 4 weeks is
-    the original 1 kg over 2. Shorter spans react faster and suggest more changes that are only noise.
+    simulation (`tools/simulateWeightCheck.py` in the app's repo, 20,000 runs) suggests a change on about 2 check
+    Sundays in 5 while the user gains exactly 0.25 kg a week. With 8 and 4 it's about 1 in 21, close to the original
+    protocol with a weigh-in after every session (about 1 in 43). The price is speed: a real miss shows after 6 to
+    10 weeks instead of 4 to 6. `bigGainKg` 2.0 over 4 weeks is the original 1 kg over 2. Shorter spans react
+    faster and suggest more changes that are only noise.
+  - **A cut's settings:** keep the range about 0.1 kg a week either side of the loss you aim for, like the bulk's
+    0.15 to 0.35 around 0.25, and make `bigLossKg` the aim's loss over `bigMissWeeks` plus 1 kg, the same margin
+    the bulk's 2.0 has over the 1.0 kg it expects. Losing exactly 0.6 kg a week with −0.7 to −0.5 and `bigLossKg`
+    3.4, the same simulation suggests a change on about 1 check Sunday in 23, about as rarely as the bulk. With
+    `bigLossKg` 3.0 it's about 1 in 11, with 4.0 about 1 in 25. When the loss really is off, losing 0.8 or 1.0 kg a
+    week, or 0.4, 0.2 or nothing, it suggests the right change on at least 97% of check Sundays, and never the
+    wrong way. Like the bulk's first two weeks, the first weeks of a cut drop water and glycogen quickly, so start
+    the first block a couple of weeks into the cut.
+  - A cut's file needs Ambrosia 0.4-alpha or newer, on the phone too (⋮ → Problems shows the version): an older
+    one can't read it.
 
 ## The format
 
@@ -79,10 +103,11 @@ problems the user pastes back to you.
 | `waterMl` | no | whole ml a day, 0 to 10,000 |
 | `bulkCheck` | no | leave it out to switch the check off |
 | `bulkCheck.firstBlockStart` | yes, in it | the first block's Monday, `"YYYY-MM-DD"` |
-| `bulkCheck.rateKgPerWeek` | yes, in it | `{"min": …, "max": …}` in kg a week, from −2 to 2, min below max |
+| `bulkCheck.rateKgPerWeek` | yes, in it | `{"min": …, "max": …}` in kg a week, from −2 to 2, min below max, both at or above 0 for a bulk or both at or below 0 for a cut |
 | `bulkCheck.stepKcal` | yes, in it | the regular check's change, whole kcal, 25 to 1,000 |
 | `bulkCheck.bigStepKcal` | yes, in it | a big miss's change, whole kcal, 25 to 1,000 |
-| `bulkCheck.bigGainKg` | yes, in it | how much higher than the block `bigMissWeeks` earlier counts as a big miss, 0.1 to 5 kg |
+| `bulkCheck.bigGainKg` | on a bulk | how much higher than the block `bigMissWeeks` earlier counts as a big miss, 0.1 to 5 kg, more than `rateKgPerWeek.max` × `bigMissWeeks`. Not on a cut |
+| `bulkCheck.bigLossKg` | on a cut | how much lower than the block `bigMissWeeks` earlier counts as a big miss, 0.1 to 10 kg, more than the loss at `rateKgPerWeek.min` × `bigMissWeeks`. Not on a bulk |
 | `bulkCheck.minWeighIns` | yes, in it | the fewest weigh-ins a block needs to count, 1 to 14 |
 | `bulkCheck.changeMacro` | yes, in it | `"carbs"` or `"fat"`: the macro that takes a change |
 | `bulkCheck.regularWeeks` | yes, in it | how many weeks back the regular check compares, an even number from 2 to 16 |
@@ -90,6 +115,31 @@ problems the user pastes back to you.
 
 No other fields: a misspelled one is refused, so nothing is silently ignored. The app warns (but still imports)
 when protein × 4 + fat × 9 + carbs × 4 is more than 10% away from a day's kcal.
+
+A cut's file looks the same, with a range below 0 and `bigLossKg` in place of `bigGainKg`. Its targets here only
+show the format:
+
+```json
+{
+  "format": "ambrosiaTargets",
+  "version": 1,
+  "name": "Cut from 1 Mar",
+  "trainingDay": {"kcal": 2500, "proteinG": 170, "fatG": 70, "carbsG": 290},
+  "restDay": {"kcal": 2500, "proteinG": 170, "fatG": 70, "carbsG": 290},
+  "waterMl": 3000,
+  "bulkCheck": {
+    "firstBlockStart": "2027-03-15",
+    "rateKgPerWeek": {"min": -0.7, "max": -0.5},
+    "stepKcal": 150,
+    "bigStepKcal": 250,
+    "bigLossKg": 3.4,
+    "minWeighIns": 2,
+    "changeMacro": "carbs",
+    "regularWeeks": 8,
+    "bigMissWeeks": 4
+  }
+}
+```
 
 ## How to hand a targets file over
 

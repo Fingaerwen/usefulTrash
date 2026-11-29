@@ -3,13 +3,17 @@ problem in plain words (like Talon's plan import, G8a). The day's targets from t
 plus the bulk-check changes you applied to it. And whether a day is a training day or a rest day, from the
 Talon plan in effect and whether you trained (AM3.2).
 
-The bulk check itself (4g) is in bulkCheck.py. This module only reads its settings.
+The bulk check itself (4g) is in bulkCheck.py. This module only reads its settings, for a bulk or, from
+AM14.4, a cut: a rate range at or below 0 is a cut, whose big miss is mirrored and set by bigLossKg instead of
+bigGainKg. A file stored before AM14.4 is read by the rules it was imported under, so a stored file the app read
+yesterday is never left out today.
 """
 
 import datetime as dt
 import json
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from fractions import Fraction
 from typing import Any
 
 fileFormat = "ambrosiaTargets"
@@ -35,18 +39,25 @@ class DayTargets:
 
 @dataclass(frozen=True, slots=True)
 class BulkCheckSettings:
-    """The bulk check's settings from the file (4f, 4g), so your Claude project owns the protocol."""
+    """The bulk check's settings from the file (4f, 4g), so your Claude project owns the protocol. A cut's too
+    (AM14.4): its rate range is at or below 0, and its big miss has bigLossKg where a bulk's has bigGainKg."""
 
     firstBlockStart: dt.date  # a Monday
-    rateMinKg: float  # a week: 0.15
-    rateMaxKg: float  # 0.35
+    rateMinKg: float  # a week: 0.15 (a cut: −0.7)
+    rateMaxKg: float  # 0.35 (a cut: −0.5)
     stepKcal: int  # 150
     bigStepKcal: int  # 250
-    bigGainKg: float  # 2.0, against the block bigMissWeeks earlier
+    bigGainKg: float | None  # a bulk's big miss: more than 2.0 kg higher than bigMissWeeks earlier. None on a cut
     minWeighIns: int  # 2: both Fridays (AM10.2)
     changeMacro: str  # carbs or fat
     regularWeeks: int  # 8: the regular check compares with the block this many weeks earlier (AM10.1)
     bigMissWeeks: int  # 4: the big miss compares with the block this many weeks earlier
+    bigLossKg: float | None = None  # a cut's big miss (AM14.4): more than this much lower. None on a bulk
+
+    @property
+    def cut(self) -> bool:
+        """A cut's check (AM14.4): the regular check as on a bulk, the big miss mirrored."""
+        return self.bigLossKg is not None
 
 
 @dataclass(frozen=True, slots=True)
@@ -80,8 +91,21 @@ def readTargetsFile(text: str | bytes) -> FileCheck:
     return targetsFromJson(data)
 
 
-def targetsFromJson(data: Any) -> FileCheck:
-    """A targets file (4f) as written by your Claude project, checked. Every problem is listed at once."""
+def targetsFromJson(data: Any, stored: bool = False) -> FileCheck:
+    """A targets file (4f) as written by your Claude project, checked. Every problem is listed at once.
+
+    stored: a file from the database, imported earlier. One that today's rules refuse but the rules before AM14.4
+    took is read the way it was then (a bulk), because a stored file that can't be read is left out without a word,
+    and with it your targets."""
+    checked = _targetsFromJson(data, legacy=False)
+    if stored and checked.targets is None:
+        legacy = _targetsFromJson(data, legacy=True)
+        if legacy.targets is not None:
+            return legacy
+    return checked
+
+
+def _targetsFromJson(data: Any, legacy: bool) -> FileCheck:
     problems: list[str] = []
     warnings: list[str] = []
     if not isinstance(data, dict):
@@ -99,7 +123,7 @@ def targetsFromJson(data: Any) -> FileCheck:
     if water is not None and not _whole(water, 0, 10_000):
         problems.append('"waterMl" must be a whole number of ml from 0 to 10,000, or left out.')
         water = None
-    settings = _bulkCheck(data.get("bulkCheck"), problems) if "bulkCheck" in data else None
+    settings = _bulkCheck(data.get("bulkCheck"), problems, legacy) if "bulkCheck" in data else None
     known = {"format", "version", "name", "trainingDay", "restDay", "waterMl", "bulkCheck"}
     problems += [f'"{key}" isn\'t a targets field: check the spelling.' for key in data if key not in known]
     if problems or None in days.values():
@@ -136,7 +160,13 @@ def _dayTargets(data: Any, where: str, problems: list[str], warnings: list[str])
     return targets
 
 
-def _bulkCheck(data: Any, problems: list[str]) -> BulkCheckSettings | None:
+def _kg(value: float) -> str:
+    """A number of kg as a problem says it: 2.8, 0.15 (a real minus sign for a loss)."""
+    return f"{value:g}".replace("-", "−")
+
+
+def _bulkCheck(data: Any, problems: list[str], legacy: bool = False) -> BulkCheckSettings | None:
+    """The bulkCheck section, a bulk's or a cut's (AM14.4). legacy: the rules before AM14.4, every file a bulk."""
     if not isinstance(data, dict):
         problems.append('"bulkCheck" must be an object with the check\'s settings, or left out to switch it off.')
         return None
@@ -151,12 +181,19 @@ def _bulkCheck(data: Any, problems: list[str]) -> BulkCheckSettings | None:
     if (not isinstance(rate, dict) or not _number(rate.get("min"), -2, 2) or not _number(rate.get("max"), -2, 2)
             or rate["min"] >= rate["max"]):
         problems.append('"bulkCheck.rateKgPerWeek" must be like {"min": 0.15, "max": 0.35}, min below max.')
+        kind = None
+    elif legacy or rate["min"] >= 0:
+        kind = "bulk"
+    elif rate["max"] <= 0:
+        kind = "cut"
+    else:
+        problems.append('"bulkCheck.rateKgPerWeek" can\'t go across 0: at or above 0 for a bulk, like '
+                        '{"min": 0.15, "max": 0.35}, or at or below 0 for a cut, like {"min": -0.7, "max": -0.5}.')
+        kind = None
     if not _whole(data.get("stepKcal"), 25, 1000):
         problems.append('"bulkCheck.stepKcal" must be a whole number of kcal from 25 to 1,000.')
     if not _whole(data.get("bigStepKcal"), 25, 1000):
         problems.append('"bulkCheck.bigStepKcal" must be a whole number of kcal from 25 to 1,000.')
-    if not _number(data.get("bigGainKg"), 0.1, 5):
-        problems.append('"bulkCheck.bigGainKg" must be a number of kg from 0.1 to 5.')
     if not _whole(data.get("minWeighIns"), 1, 14):
         problems.append('"bulkCheck.minWeighIns" must be a whole number from 1 to 14.')
     if data.get("changeMacro") not in macroKcal:
@@ -165,16 +202,64 @@ def _bulkCheck(data: Any, problems: list[str]) -> BulkCheckSettings | None:
     for key, weeks in spans.items():
         if not _whole(weeks, 2, 16) or weeks % 2:
             problems.append(f'"bulkCheck.{key}" must be an even number of weeks from 2 to 16 (blocks are two weeks).')
-    if all(_whole(weeks, 2, 16) for weeks in spans.values()) and spans["bigMissWeeks"] > spans["regularWeeks"]:
+    spansOk = all(_whole(weeks, 2, 16) and not weeks % 2 for weeks in spans.values())
+    if spansOk and spans["bigMissWeeks"] > spans["regularWeeks"]:
         problems.append('"bulkCheck.bigMissWeeks" can\'t be more than "bulkCheck.regularWeeks".')
+    _bigMiss(data, kind, rate, spans["bigMissWeeks"] if spansOk else None, problems, legacy)
     known = {"firstBlockStart", "rateKgPerWeek", "stepKcal", "bigStepKcal", "bigGainKg", "minWeighIns", "changeMacro",
-             "regularWeeks", "bigMissWeeks"}
+             "regularWeeks", "bigMissWeeks"} | (set() if legacy else {"bigLossKg"})
     problems += [f'"bulkCheck.{key}" isn\'t a setting: check the spelling.' for key in data if key not in known]
     if len(problems) > count:
         return None
+    cut = kind == "cut"
     return BulkCheckSettings(start, float(rate["min"]), float(rate["max"]), data["stepKcal"], data["bigStepKcal"],
-                             float(data["bigGainKg"]), data["minWeighIns"], data["changeMacro"],
-                             data["regularWeeks"], data["bigMissWeeks"])
+                             None if cut else float(data["bigGainKg"]), data["minWeighIns"], data["changeMacro"],
+                             data["regularWeeks"], data["bigMissWeeks"], float(data["bigLossKg"]) if cut else None)
+
+
+bigLossLimitKg = 10  # a cut's bigLossKg at most: a fast cut's span holds more than a bulk's 5 kg
+
+
+def _bigMiss(data: dict, kind: str | None, rate: Any, weeks: int | None, problems: list[str], legacy: bool) -> None:
+    """The big miss's limit: a bulk's bigGainKg or a cut's bigLossKg (AM14.4), never both. Losing or gaining as
+    fast as rateKgPerWeek allows must stay inside it, or going as planned would count as a big miss. Before
+    AM14.4 every file was a bulk and that wasn't checked, so a stored file keeps being read as it was."""
+    gain, loss = "bigGainKg" in data, "bigLossKg" in data and not legacy  # legacy: an unknown setting
+    if gain and not _number(data["bigGainKg"], 0.1, 5):
+        problems.append('"bulkCheck.bigGainKg" must be a number of kg from 0.1 to 5.')
+        gain = False
+    if loss and not _number(data["bigLossKg"], 0.1, bigLossLimitKg):
+        problems.append(f'"bulkCheck.bigLossKg" must be a number of kg from 0.1 to {bigLossLimitKg}.')
+        loss = False
+    if kind == "bulk":
+        if "bigGainKg" not in data:
+            problems.append('"bulkCheck.bigGainKg" must be a number of kg from 0.1 to 5.')
+        if loss:
+            problems.append('"bulkCheck.bigLossKg" is for a cut, whose rateKgPerWeek is at or below 0. A bulk\'s big '
+                            'miss uses "bulkCheck.bigGainKg".')
+        if gain and weeks and not legacy:
+            _beyondThePlan("bigGainKg", data["bigGainKg"], rate["max"], weeks, "gaining", problems)
+    elif kind == "cut":
+        if "bigLossKg" not in data:
+            problems.append(f'"bulkCheck.bigLossKg" must be a number of kg from 0.1 to {bigLossLimitKg}: on a cut, '
+                            'how much lower than the block bigMissWeeks earlier is a big miss.')
+        if "bigGainKg" in data:
+            problems.append('"bulkCheck.bigGainKg" is for a bulk. On a cut, whose rateKgPerWeek is at or below 0, the '
+                            'big miss is any gain, or losing more than "bulkCheck.bigLossKg".')
+        if loss and weeks:
+            _beyondThePlan("bigLossKg", data["bigLossKg"], -rate["min"], weeks, "losing", problems)
+    elif not ("bigGainKg" in data or "bigLossKg" in data):
+        problems.append('"bulkCheck.bigGainKg" (a bulk) or "bulkCheck.bigLossKg" (a cut) is missing: the big miss\'s '
+                        'limit in kg.')
+
+
+def _beyondThePlan(key: str, limit: float, fastest: float, weeks: int, doing: str, problems: list[str]) -> None:
+    """A big miss's limit must be more than the fastest rate the range allows over bigMissWeeks."""
+    most = Fraction(str(fastest)) * weeks
+    if Fraction(str(limit)) <= most:
+        problems.append(f'"bulkCheck.{key}" must be more than {_kg(float(most))} kg: {doing} at {_kg(fastest)} kg a '
+                        f'week, the most rateKgPerWeek allows, makes {_kg(float(most))} kg in bigMissWeeks '
+                        f'({weeks}), and that would count as a big miss.')
 
 
 def macroGrams(kcal: int, macro: str) -> int:
@@ -214,7 +299,7 @@ def importsFromRows(rows: Iterable[Mapping[str, Any]]) -> list[TargetsImport]:
     for row in rows:
         if row.get("deleted"):
             continue
-        checked = targetsFromJson(row["targetsJson"])
+        checked = targetsFromJson(row["targetsJson"], stored=True)
         if checked.targets is not None:
             found.append(TargetsImport(row["id"], row["importedAt"], row["effectiveDate"], checked.targets))
     return found

@@ -287,3 +287,107 @@ def testASettingWithMoreDecimalsIsComparedExactly():
     high = {friday(0): 80.0, friday(0, True): 80.0, friday(4): 81.04, friday(4, True): 81.04}
     assert checkBlock(loose, low, [], 4).regular.kcal == 150  # 0.96 / 8 = 0.12
     assert checkBlock(loose, high, [], 4).regular.kcal == 0  # 1.04 / 8 = 0.13
+
+
+# --- A cut (AM14.4) ----------------------------------------------------------------------------------
+
+def cutSettings(**bulkCheck):
+    """The example as a cut: losing 0.5 to 0.7 kg a week, bigLossKg 3.4 (4 weeks at 0.6 plus 1 kg)."""
+    data = copy.deepcopy(example)
+    data["bulkCheck"].pop("bigGainKg")
+    data["bulkCheck"].update({"rateKgPerWeek": {"min": -0.7, "max": -0.5}, "bigLossKg": 3.4} | bulkCheck)
+    checked = targetsFromJson(data)
+    assert checked.problems == ()
+    return checked.targets.bulkCheck
+
+
+def cutCheck(weights, index, changeDates=()):
+    return checkBlock(cutSettings(), weights, list(changeDates), index)
+
+
+def testACutOnPlanSuggestsNothingAndTheKeyDatesHold():
+    """Losing 0.6 kg a week: the same dates as a bulk, and nothing to change."""
+    weights = fridays(85.0, -0.6, 6)
+    assert isinstance(cutCheck(weights, 1).bigMiss, Skipped) and cutCheck(weights, 1).bigMiss.why == "tooSoon"
+    sixthDec = cutCheck(weights, 2)
+    assert sixthDec.bigMiss.differenceKg == -2.4 and sixthDec.bigMiss.kcal == 0 and sixthDec.chosen is None
+    thirdJan = cutCheck(weights, 4)
+    assert thirdJan.regular.rateKgPerWeek == -0.6 and thirdJan.regular.kcal == 0 and thirdJan.chosen is None
+
+
+def testLosingTooFastAddsTheStep():
+    """−0.85 kg a week: faster than −0.7, so 150 kcal more. 3.40 kg in 4 weeks isn't more than bigLossKg 3.4."""
+    result = cutCheck(fridays(85.0, -0.85, 6), 4)
+    assert (result.regular.rateKgPerWeek, result.regular.kcal, result.regular.reason) == (-0.85, 150, "rate")
+    assert (result.bigMiss.differenceKg, result.bigMiss.kcal) == (-3.4, 0)
+    assert result.chosen is result.regular
+
+
+def testLosingTooSlowlyRemovesTheStep():
+    result = cutCheck(fridays(85.0, -0.3, 6), 4)
+    assert (result.regular.rateKgPerWeek, result.regular.kcal) == (-0.3, -150)
+    assert result.bigMiss.differenceKg == -1.2 and result.bigMiss.kcal == 0
+    assert result.chosen.kcal == -150
+
+
+@pytest.mark.parametrize("newestKg, rate, kcal", [
+    (79.40, -0.70, 0),  # −5.60 / 8 = −0.70: the edge of the range is inside it
+    (79.36, -0.71, 150),  # −0.705 → −0.71, a half away from zero, so faster than −0.70
+    (81.00, -0.50, 0),
+    (81.04, -0.50, 0),  # −0.495 → −0.50
+    (81.05, -0.49, -150),  # −0.49375 → −0.49
+])
+def testACutsRateIsRoundedBeforeItsCompared(newestKg, rate, kcal):
+    weights = {friday(0): 85.0, friday(0, True): 85.0, friday(4): newestKg, friday(4, True): newestKg,
+               friday(2): 82.6, friday(2, True): 82.6}
+    regular = cutCheck(weights, 4).regular
+    assert (regular.rateKgPerWeek, regular.kcal) == (rate, kcal)
+
+
+@pytest.mark.parametrize("newestKg, kcal, reason", [
+    (85.00, 0, None),  # the same isn't a gain
+    (85.01, -250, "bigMissHigh"),  # any gain against 4 weeks earlier
+    (81.60, 0, None),  # exactly 3.4 kg lower isn't more than 3.4
+    (81.59, 250, "bigMissLow"),  # more than bigLossKg lost
+])
+def testACutsBigMissIsMirrored(newestKg, kcal, reason):
+    weights = {friday(0): 85.0, friday(0, True): 85.0, friday(2): newestKg, friday(2, True): newestKg}
+    bigMiss = cutCheck(weights, 2).bigMiss
+    assert (bigMiss.kcal, bigMiss.reason) == (kcal, reason)
+
+
+def testOnACutBothTheSameWayOnlyTheBigMissApplies():
+    """A stall that turns into a gain: the regular check says slower (−150), the big miss a gain (−250)."""
+    weights = {friday(0): 85.0, friday(0, True): 85.0, friday(2): 84.8, friday(2, True): 84.8,
+               friday(4): 85.1, friday(4, True): 85.1}
+    result = cutCheck(weights, 4)
+    assert result.regular.kcal == -150 and (result.bigMiss.kcal, result.bigMiss.reason) == (-250, "bigMissHigh")
+    assert result.chosen is result.bigMiss
+
+
+def testOnACutOppositeWaysNothingChanges():
+    """Too slow over 8 weeks (−0.44 a week) but 3.5 kg in the last 4: they disagree, so nothing changes."""
+    weights = {friday(0): 85.0, friday(0, True): 85.0, friday(2): 85.0, friday(2, True): 85.0,
+               friday(4): 81.5, friday(4, True): 81.5}
+    result = cutCheck(weights, 4)
+    assert result.regular.kcal == -150 and result.bigMiss.kcal == 250
+    assert result.chosen is None
+
+
+def testACutsThinBlocksAndBaselinesWorkAsABulks():
+    weights = fridays(85.0, -0.3, 9)
+    del weights[friday(4, True)]
+    assert cutCheck(weights, 4).regular.why == "thin"
+    later = cutCheck(fridays(85.0, -0.3, 9), 4, [dt.date(2026, 12, 6)])
+    assert later.regular.why == "tooSoon" and later.bigMiss.firstOn == dt.date(2027, 1, 17)
+
+
+def testAStoredFileWithACutsRangeAndABulksLimitKeepsItsOldMeaning():
+    """Read the way it was imported before AM14.4 (a bulk): being lower against 4 weeks earlier adds 250."""
+    data = copy.deepcopy(example)
+    data["bulkCheck"]["rateKgPerWeek"] = {"min": -0.7, "max": -0.5}
+    stored = targetsFromJson(data, stored=True).targets.bulkCheck
+    assert not stored.cut
+    weights = {friday(0): 85.0, friday(0, True): 85.0, friday(2): 84.0, friday(2, True): 84.0}
+    assert checkBlock(stored, weights, [], 2).bigMiss.reason == "bigMissLow"
+

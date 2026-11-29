@@ -8,6 +8,10 @@ earlier. A block with fewer weigh-ins than the minimum is left out entirely (AM6
 first block starting on or after the day it counts from is a new baseline, and nothing before a baseline is ever
 compared with anything from it on. The check only suggests: your targets change when you tap Apply.
 
+On a cut (AM14.4: the file's rate range at or below 0) the regular check is the same, its range being losses: losing
+faster than the range adds the step, slower removes it. The big miss is mirrored: any gain against bigMissWeeks
+earlier removes the big step, and losing more than bigLossKg adds it. The reasons stay bigMissHigh and bigMissLow.
+
 Averages, differences and the rate are worked out exactly in hundredths of a kg, each rounded a half away from
 zero, so the numbers shown are the ones that decide. Nothing here reads a database or the clock.
 """
@@ -176,9 +180,14 @@ def checkBlock(settings: BulkCheckSettings, weights: Mapping[dt.date, float], ch
             kcal, reason = ((settings.stepKcal, "rate") if rate < low else
                             (-settings.stepKcal, "rate") if rate > high else (0, None))
             return Comparison(rule, compared, difference / 100, rate / 100, kcal, reason)
-        kcal, reason = ((settings.bigStepKcal, "bigMissLow") if difference < 0 else
-                        (-settings.bigStepKcal, "bigMissHigh") if difference > _exactHundredths(settings.bigGainKg)
-                        else (0, None))
+        if settings.cut:  # mirrored (AM14.4): any gain, or more than bigLossKg lost
+            kcal, reason = ((-settings.bigStepKcal, "bigMissHigh") if difference > 0 else
+                            (settings.bigStepKcal, "bigMissLow") if difference < -_exactHundredths(settings.bigLossKg)
+                            else (0, None))
+        else:  # lower, or more than bigGainKg gained
+            kcal, reason = ((settings.bigStepKcal, "bigMissLow") if difference < 0 else
+                            (-settings.bigStepKcal, "bigMissHigh") if difference > _exactHundredths(settings.bigGainKg)
+                            else (0, None))
         return Comparison(rule, compared, difference / 100, None, kcal, reason)
 
     return BlockCheck(newest, compare("regular", settings.regularWeeks), compare("bigMiss", settings.bigMissWeeks),

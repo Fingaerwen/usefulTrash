@@ -391,3 +391,25 @@ def testCopyingAMealThroughTheScreens(loop):
     root = drawn(app)
     assert app.model.screen == "main" and "162 kcal · 2 g protein" in visibleTexts(root)  # today's lunch now
 
+
+def testACutShowsAsTheCutCheck(loop):
+    """AM14.4: a cut file says so before it's imported, and the Targets tab calls it the cut check with its aim."""
+    app = makeApp()
+    cut = json.loads(json.dumps(targetsFile))
+    cut["name"] = "Cut from 26 Oct"
+    del cut["bulkCheck"]["bigGainKg"]
+    cut["bulkCheck"] |= {"rateKgPerWeek": {"min": -0.7, "max": -0.5}, "bigLossKg": 3.4}
+    app.checkTargets(json.dumps(cut).encode())
+    assert "Cut check from Monday 26 Oct, aiming at −0.7 to −0.5 kg a week" in visibleTexts(drawn(app))
+    loop.run_until_complete(app.confirmTargets())
+    app.selectTab("targets")
+    texts = visibleTexts(drawn(app))
+    assert "CUT CHECK" in texts and "−0.7 to −0.5 kg a week" in texts and "BULK CHECK" not in texts
+    for mode in ("phone", "pc"):  # drawn without a grey box or a character the PC view's font lacks
+        other = makeApp(mode)
+        other.checkTargets(json.dumps(cut).encode())
+        drawn(other)
+        loop.run_until_complete(other.confirmTargets())
+        other.selectTab("targets")
+        drawn(other)
+

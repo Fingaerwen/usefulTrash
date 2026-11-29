@@ -1,12 +1,29 @@
 """The bulk check in words (apps/diet/docs/plan.md 4g): the suggestion on Today's banner, with both blocks'
 averages, their weigh-in counts and the rule that fired, and the newest check's outcome on the Targets tab. The
-numbers are the ones that decided, to 0.01 kg."""
+numbers are the ones that decided, to 0.01 kg. On a cut it's the cut check, and its rules say losing faster or
+slower, and gaining (AM14.4)."""
 
 import datetime as dt
 
 from ambrosia.rules.bulkCheck import Block, Comparison, Skipped
+from ambrosia.rules.targets import BulkCheckSettings
 from ambrosia.state import BulkCheckView
 from ambrosia.screens.common import months, shortDay
+
+
+def checkName(settings: BulkCheckSettings | None) -> str:
+    """ "Cut check" on a cut (AM14.4), "Bulk check" otherwise, off included."""
+    return "Cut check" if settings is not None and settings.cut else "Bulk check"
+
+
+def kgText(kg: float) -> str:
+    """A setting as written, 0.15 or −0.7 (a real minus sign)."""
+    return f"{kg:g}".replace("-", "−")
+
+
+def rangeText(settings: BulkCheckSettings) -> str:
+    """ "0.15 to 0.35 kg a week", "−0.7 to −0.5 kg a week" """
+    return f"{kgText(settings.rateMinKg)} to {kgText(settings.rateMaxKg)} kg a week"
 
 
 def signed(kg: float) -> str:
@@ -40,13 +57,22 @@ def ruleText(view: BulkCheckView, comparison: Comparison) -> str:
     settings = view.settings
     weeks = weeksBack(view.check.block, comparison.compared)
     if comparison.rule == "regular":
-        where = "below" if comparison.kcal > 0 else "above"
-        return (f"{signed(comparison.rateKgPerWeek)} kg a week over {weeks} weeks, {where} your "
-                f"{settings.rateMinKg:g} to {settings.rateMaxKg:g} kg a week.")
+        rate = f"{signed(comparison.rateKgPerWeek)} kg a week over {weeks} weeks"
+        if not settings.cut:
+            return f"{rate}, {'below' if comparison.kcal > 0 else 'above'} your {rangeText(settings)}."
+        if comparison.kcal > 0:
+            return f"{rate}, losing faster than your {rangeText(settings)}."
+        if comparison.rateKgPerWeek < 0:
+            return f"{rate}, losing slower than your {rangeText(settings)}."
+        return f"{rate}, not losing at all, where your range is {rangeText(settings)}."
+    against = f"{signed(comparison.differenceKg)} kg against {weeks} weeks earlier"
+    if settings.cut:  # mirrored (AM14.4)
+        if comparison.kcal < 0:
+            return f"{against}: higher, on a cut a big miss."
+        return f"{against}: more than {kgText(settings.bigLossKg)} kg lower, a big miss."
     if comparison.kcal > 0:
-        return f"{signed(comparison.differenceKg)} kg against {weeks} weeks earlier: lower, a big miss."
-    return (f"{signed(comparison.differenceKg)} kg against {weeks} weeks earlier: more than {settings.bigGainKg:g} kg, "
-            f"a big miss.")
+        return f"{against}: lower, a big miss."
+    return f"{against}: more than {kgText(settings.bigGainKg)} kg, a big miss."
 
 
 def outcomeText(view: BulkCheckView) -> str:

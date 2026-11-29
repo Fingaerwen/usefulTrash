@@ -346,7 +346,9 @@ Your sprint from 2026-11-30 (`apps/diet/docs/plan.md` AM14, section 4m):
   amounts into the meal you came from (AM14.2).
 - **The evening reminder:** at 20:00 a notification says what's left of the day's kcal and protein, and it moves
   as you log (AM14.3). Android asks Ambrosia once whether it may notify.
-- **Cut mode** for the weekly check, if it's built by then (AM14.4, gate 5 at max effort).
+- **Cut mode:** the weekly check runs on a cut too, with its big miss mirrored, once your Claude project writes a
+  cut's file from the new brief (AM14.4, built at max effort). The Targets tab shows the check's aim, like
+  `Aim 0.15 to 0.35 kg a week` for your bulk.
 
 No cloud upgrade: everything rides on the tables the cloud already has. Ambrosia's versionCode is 400 from this
 release on (V3b in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3.
@@ -369,4 +371,8 @@ release on (V3b in `docs/plan.md`), which Android takes as an update over 0.3-al
    kcal and protein still left. Log something before then and the number in it follows. Android's settings for
    Ambrosia list its own channel, **Food left today**, which mutes it alone.
 6. **The PC view:** Copy a meal is there too, and the meal cards show their protein.
+7. **Your bulk check as before:** the Targets tab still says **Bulk check** with `Aim 0.15 to 0.35 kg a week`, the
+   same first block and the same outcome as before the update. (A cut has nothing to check until its file comes.)
+8. **The brief:** give your Claude project the new `apps/diet/plans/targetsFormat.md` before it writes a cut's
+   file. Bulk files don't change.
 

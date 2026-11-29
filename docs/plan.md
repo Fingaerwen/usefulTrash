@@ -3,7 +3,7 @@
 ## Where things stand (2026-11-30)
 - **Released:** Talon 0.6-alpha and Ambrosia 0.3-alpha on 29 Nov 2026, both on your phone through Obtainium. The cloud is at upgrade 005 and the site has both PC views.
 - **Built, not released:** the how-to on a screen of its own (SC7.2), for Talon 0.7-alpha. When it goes out is your call.
-- **Now:** Ambrosia's sprint from 30 Nov (AM14 in `apps/diet/docs/plan.md`). For Talon only the release script changed (RL5.1).
+- **Built, not released, for Ambrosia:** 0.4-alpha from the 30 Nov sprint (AM14 in `apps/diet/docs/plan.md`): copy a meal, protein per meal, the evening reminder and cut mode. For Talon only the release script changed (RL5.1), and its notification extension got a slot it doesn't use.
 - **Waiting on you:** the rest of the phone check (`docs/setup.md` 9 and 10: Health Connect's Allow, your scans, the PC view's half), your launcher icons (LK1.6) and Back up now in Brave (BK1.2), which needs you in Brave while it's looked into.
 
 ## Status history
