@@ -56,7 +56,7 @@ A plan without the new fields works as before, so a plan written for 0.4 still i
   On the flex day making up Monday, the top line reads `Upper · Saturday, for Monday · week 4/5`. A
   lift logged as plates per side shows its weight as `@ 20 kg/side`. Each tap on an exercise's circle
   logs the next set as targeted, and the user can open it to enter each set's reps and kg, or skip it.
-- **Tapping an exercise's name shows its how-to** underneath, from the plan's optional `setup`,
+- **Tapping an exercise's name shows its how-to** on a screen of its own, from the plan's optional `setup`,
   `howTo` and `form` fields (a plan without them works too: the app then says there's no how-to):
   ```
   Bench Press   4×8 @ 80 kg              [✓]

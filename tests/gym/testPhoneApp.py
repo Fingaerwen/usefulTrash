@@ -330,20 +330,18 @@ def testTappingCheckAgainTakesItBack(phone, cloud):
     assert phone.app.model.today.exercises[0].setsDone == 0 and not phone.app.model.today.workoutExists
 
 
-def testTappingAnExercisesNameShowsItsHowTo(phone, cloud):
-    """SC7.1: tapping the name unfolds the plan's how-to under the exercise, and tapping it again folds
-    it away. The example plan's Bench Press has one. Dips has none."""
-    from screenTestKit import redraw
-
+def testTappingAnExercisesNameOpensItsHowTo(phone, cloud):
+    """SC7.1, SC7.2: tapping the name, or ⋯ → How to, opens the plan's how-to on a screen of its own over Today,
+    and X closes it. Today stays drawn underneath. The example plan's Bench Press has one. Dips has none."""
+    from gym.screens.howTo import HowToScreen
     from gym.screens.today import ExerciseRow
     planInCloud(cloud)
     signedIn(phone)
-    benchLine, _, dipsLine, _ = phone.app.model.today.exercises
-    row = draw(ExerciseRow, phone.app, benchLine)
-    assert "HOW TO" not in visibleTexts(row)
-    press(find(row, "Bench Press: how to", "Container"))
-    redraw(row)
-    texts = visibleTexts(row)
+    assert "HOW TO" not in phone.texts()
+    press(find(phone.screen(), "Bench Press: how to", "Container"))
+    assert phone.app.model.howTo.name == "Bench Press"
+    texts = visibleTexts(draw(HowToScreen, phone.app, phone.app.model.howTo))
+    assert texts[:2] == ["Bench Press", "“pause at bottom”"]  # the plan's one-line cue under the name
     assert texts[texts.index("HOW TO"):] == [
         "HOW TO", "1.", "Lie back with your eyes under the bar, feet flat on the floor",
         "2.", "Grip a little wider than your shoulders", "3.", "Unrack, lower to mid-chest, pause, press back up",
@@ -351,15 +349,15 @@ def testTappingAnExercisesNameShowsItsHowTo(phone, cloud):
         "•", "Bum stays on the bench"]
     assert texts[texts.index("SETUP") + 1] == ("Flat bench in a rack; bar at the height of your straight arms, "
                                                "safety pins just below chest height")
-    assert "“pause at bottom”" in texts  # the one-line notes stay on the row
-    press(find(row, "Bench Press: hide how to", "Container"))
-    redraw(row)
-    assert "HOW TO" not in visibleTexts(row)
+    whole = phone.texts()
+    assert "HOW TO" in whole and "Lateral Raise" in whole  # over Today, which is still there underneath
+    press(find(phone.screen(), "Close the how-to", "IconButton"))
+    assert phone.app.model.howTo is None and "HOW TO" not in phone.texts()
 
-    dipsRow = draw(ExerciseRow, phone.app, dipsLine)
-    press(find(dipsRow, "Dips: how to", "Container"))
-    redraw(dipsRow)
-    assert "Your plan has no how-to for this exercise." in visibleTexts(dipsRow)
+    dipsLine = phone.app.model.today.exercises[2]
+    press(find(draw(ExerciseRow, phone.app, dipsLine), "How to", "PopupMenuItem"))
+    assert phone.app.model.howTo.name == "Dips"
+    assert "Your plan has no how-to for this exercise." in phone.texts()
 
 
 def testALongEntryWrapsUnderTheName(phone, cloud):

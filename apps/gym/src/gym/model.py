@@ -16,6 +16,7 @@ from gym.rules.today import TodayView
 from gym.state import PlanEntry
 from usefulShared.platform import problems
 from usefulShared.platform.problems import LogFacts, SyncFacts
+from usefulShared.training.planFile import PlanExercise
 
 appName = "Talon"  # Gym Tracker until 0.4-alpha (AM1.4, AM9.6): only the visible name changed
 appVersion = "0.6-alpha"  # the release script checks it matches pyproject.toml (V3a)
@@ -67,6 +68,7 @@ class AppModel:
     planSwitch: PlanSwitch | None = None  # switching back to an earlier plan, asked first (SW1.1)
     backupStatus: str = ""  # the PC view's Backup tab: what Back up now or Export CSV just did (BK1.1, EX1.1)
     tab: str = "today"
+    howTo: PlanExercise | None = None  # the exercise whose how-to lies over the screen (SC7.2), None when closed
 
 
 # --- The Problems report (12d): shared with Ambrosia, in usefulShared.platform.problems --------------------------

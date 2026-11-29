@@ -18,7 +18,7 @@
     ┌ Rest · Lat pulldown           1:47  +30 s  ×  ┐   the rest timer, kept at the bottom (RT1.1)
 
 ⋯ holds the rest: all sets done at once, skip, take back, the weight (✎, WD2.1), the how-to (also a tap on the
-name, SC7.1) and not today (UN1.1). Each tap on the circle is the next set as targeted (TK1.1), and done, a tap
+name, SC7.1, on a screen of its own over this one, SC7.2) and not today (UN1.1). Each tap on the circle is the next set as targeted (TK1.1), and done, a tap
 takes the last set back. A rest day shows "Rest day" and what's next. No plan yet: "Import your plan in the PC view", with
 "Import a file" as the fallback (G2b-2). A deload week, or one starting within a week, shows a card under
 the header (WD2.4). An exercise with no weight of yours yet shows "@ ? kg", and its tick opens the sets
@@ -171,12 +171,11 @@ def WorkoutProgress(view):
 def ExerciseRow(app, line: ExerciseLine, view=None, rests=None):
     """One exercise as a card (19.1, SC2.3): name, target, the big tick. Under it the cue, the rest time (a tap
     starts the timer) and Sets. ⋯ for the rest. Done or skipped, it turns hollow and shows what was logged.
-    Tapping the name unfolds its how-to (SC7.1). Another day passes its day's view (HI1.1, DY1.1): it has no
+    Tapping the name opens its how-to on a screen of its own (SC7.1, SC7.2). Another day passes its day's view (HI1.1, DY1.1): it has no
     weight or Undo, which work from today. rests: the rest timer runs (RT1.2), on Today's tab for today and the
     strip's other days alike. History's day editor leaves it off."""
     rests = view is None if rests is None else rests
     editing, setEditing = ft.use_state(False)
-    showingHowTo, setShowingHowTo = ft.use_state(False)
     settingWeight, setSettingWeight = ft.use_state(False)
     exercise = line.exercise
     weighted = (not exercise.isCardio and exercise.equipment != "bodyweight" and line.trackDay is not None
@@ -208,8 +207,8 @@ def ExerciseRow(app, line: ExerciseLine, view=None, rests=None):
     faded = ft.Colors.ON_SURFACE_VARIANT if done or skipped else None
     name = ft.Container(ft.Text(exercise.name, size=17, weight=ft.FontWeight.W_600, max_lines=2,
                                 overflow=ft.TextOverflow.ELLIPSIS, color=faded),
-                        ink=True, tooltip=f"{exercise.name}: {'hide how to' if showingHowTo else 'how to'}",
-                        on_click=lambda e: setShowingHowTo(not showingHowTo), border_radius=6)
+                        ink=True, tooltip=f"{exercise.name}: how to", on_click=lambda e: app.openHowTo(exercise),
+                        border_radius=6)
     if done:
         shown: ft.Control = quiet(_loggedText(line), size=15)
     elif skipped:
@@ -221,8 +220,8 @@ def ExerciseRow(app, line: ExerciseLine, view=None, rests=None):
                         NewMark(line, undo) if canUndo else ft.Container(visible=False)], spacing=8, wrap=True)
     menu = [ft.PopupMenuItem(content="Sets" if not exercise.isCardio else "Minutes", icon=ft.Icons.EDIT_NOTE,
                              on_click=lambda e: setEditing(not editing)),
-            ft.PopupMenuItem(content="Hide how to" if showingHowTo else "How to", icon=ft.Icons.MENU_BOOK_OUTLINED,
-                             on_click=lambda e: setShowingHowTo(not showingHowTo))]
+            ft.PopupMenuItem(content="How to", icon=ft.Icons.MENU_BOOK_OUTLINED,
+                             on_click=lambda e: app.openHowTo(exercise))]
     if line.status == "todo" and line.setsLeft and not (line.asksWeight and not line.setsDone):
         menu.append(ft.PopupMenuItem(content="All sets done", icon=ft.Icons.DONE_ALL, on_click=allDone))
     if not done:
@@ -255,8 +254,6 @@ def ExerciseRow(app, line: ExerciseLine, view=None, rests=None):
                             selected=editing, on_click=lambda e: setEditing(not editing),
                             tooltip=f"{exercise.name}: sets"))
         parts.append(ft.Row(actions, spacing=8, wrap=True))
-    if showingHowTo:
-        parts.append(HowTo(exercise))
     if editing:
         parts.append(SetsEditor(app, line, lambda: setEditing(False), view, rests))
     if settingWeight:
@@ -386,29 +383,6 @@ def WeightEditor(app, exercise, weekday: int, weightKg, stepKg, close, dropKg=No
         quiet(problem) if problem else ft.Container(visible=False),
         ft.Row([mainButton("Save", save), ft.TextButton("Cancel", on_click=lambda e: close())]),
     ], spacing=gap)
-
-
-@ft.component
-def HowTo(exercise):
-    """The plan's how-to under an exercise (SC7.1): Setup, the numbered steps, and the form cues."""
-    def numbered(mark: str, text: str) -> ft.Row:
-        """One step or cue. A long one wraps under its own text, not under the mark."""
-        return ft.Row([ft.Text(mark, width=20, color=ft.Colors.ON_SURFACE_VARIANT), ft.Text(text, expand=True)],
-                      spacing=4, vertical_alignment=ft.CrossAxisAlignment.START)
-
-    parts = []
-    if exercise.setup:
-        parts += [label("Setup"), ft.Text(exercise.setup)]
-    if exercise.howTo:
-        parts.append(label("How to"))
-        parts += [numbered(f"{number}.", step) for number, step in enumerate(exercise.howTo, start=1)]
-    if exercise.form:
-        parts.append(label("Form"))
-        parts += [numbered("•", cue) for cue in exercise.form]
-    if not parts:
-        parts.append(quiet("Your plan has no how-to for this exercise."))
-    return ft.Container(ft.Column(parts, spacing=6), bgcolor=ft.Colors.SURFACE_CONTAINER_HIGH, border_radius=4,
-                        padding=14, margin=ft.Margin.only(right=10))
 
 
 @ft.component

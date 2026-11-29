@@ -1,7 +1,8 @@
 """The whole app: one screen at a time, chosen by the model (sign-in, first download, the tabs,
 Problems, plan import). The phone's tabs are Today · Progress · Charts · Week · Weight (18.1, SC8.1) in a bar
 along the bottom. The PC view has the same and History, Plans and Backup (SC6.1) down the left, with the
-content kept to a phone-like width in the middle so lines stay easy to read (LK1.2)."""
+content kept to a phone-like width in the middle so lines stay easy to read (LK1.2). An exercise's how-to lies
+over all of it (SC7.2), with the screen underneath kept as it was."""
 
 import flet as ft
 
@@ -16,6 +17,7 @@ from gym.screens.common import (
     appMark,
 )
 from gym.screens.history import HistoryScreen, HistoryTab
+from gym.screens.howTo import HowToScreen
 from gym.screens.importPlan import ImportPlanScreen
 from gym.screens.look import backdrop, indicator, indicatorShape, pagePadding, redEdge
 from gym.screens.plans import PlansTab
@@ -47,9 +49,14 @@ def GymApp(app, model):
                "problems": ProblemsScreen, "importPlan": ImportPlanScreen, "history": HistoryScreen}
     screen = screens.get(model.screen, StartingScreen)
     body = screen(app, model)
+    wide = app.mode == "pc"
     if model.screen != "main":  # the tabs bring their own margins, so their bar can reach the edges
-        body = Centred(body, app.mode == "pc")
-    return ft.SafeArea(backdrop(body, app.mode == "pc"), expand=True)
+        body = Centred(body, wide)
+    # The how-to (SC7.2) on a backdrop of its own over the screen, which stays underneath as it was (scrolled to
+    # the same place, its rest timer running). Its black hides that screen and keeps taps off it.
+    howTo = (backdrop(Centred(HowToScreen(app, model.howTo), wide), wide)
+             if model.howTo is not None and model.screen in ("main", "history") else ft.Container(visible=False))
+    return ft.SafeArea(ft.Stack([backdrop(body, wide), howTo], fit=ft.StackFit.EXPAND, expand=True), expand=True)
 
 
 @ft.component

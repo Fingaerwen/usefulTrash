@@ -375,6 +375,15 @@ class AppBase:
         """Plain words for an expected failure (the PC view's refused writes). None = unexpected."""
         return None
 
+    # --- An exercise's how-to (SC7.2) --------------------------------------------------------
+
+    def openHowTo(self, exercise) -> None:
+        """Tapping an exercise's name, or ⋯ → How to: its how-to on a screen of its own, over this one."""
+        self.model.howTo = exercise
+
+    def closeHowTo(self) -> None:
+        self.model.howTo = None
+
     # --- Problems page (12d) -----------------------------------------------------------------
 
     def openProblems(self) -> None:
