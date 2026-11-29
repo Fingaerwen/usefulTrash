@@ -21,6 +21,7 @@ from ambrosia.rules.targets import FileCheck, readTargetsFile, targetsFromJson
 from ambrosia.rules.week import mondayOf
 from ambrosia.sources.genericFoods import GenericFoods
 from ambrosia.sources.openFoodFacts import FoodSourceError, OpenFoodFacts, Product
+from ambrosia.sources.sKaupat import PageChanged, SKaupat
 from ambrosia.state import AmbrosiaState
 from ambrosia.tables import appSchema
 from usefulShared.backup.backupJob import lastBackupText
@@ -39,7 +40,7 @@ class AmbrosiaBase:
 
     def __init__(self, config: dict[str, str], services: Any, log: AppLog, clock: Callable[[], dt.datetime],
                  localToday: Callable[[], dt.date], foodSource: OpenFoodFacts | None = None,
-                 genericFoods: GenericFoods | None = None):
+                 genericFoods: GenericFoods | None = None, shopSource: SKaupat | None = None):
         self.config = config  # the public identifiers only (K2a)
         self.services = services
         self.log = log
@@ -53,6 +54,7 @@ class AmbrosiaBase:
         self.startedIn: float | None = None  # seconds from Python starting to the first real screen (main.py)
         self.foodSource = foodSource or OpenFoodFacts(appVersion)
         self.genericFoods = genericFoods or GenericFoods()
+        self.shopSource = shopSource or SKaupat(appVersion)  # the phone's fallback for scans (AM13.5)
 
     def hasCloudSettings(self) -> bool:
         return all(self.config.get(name) for name in ("supabaseUrl", "supabasePublishableKey", "googleWebClientId"))
@@ -264,7 +266,8 @@ class AmbrosiaBase:
     async def useBarcode(self, text: str) -> None:
         """A scanned or typed barcode: your food if you have it. A weighed pack is found by its item whatever it
         weighs (AM11.1), on the phone in Open Food Facts too (AM13.2). A shop's own code goes straight to typing the
-        label (AM5.4). Otherwise Open Food Facts, and typing the label if it doesn't have it all (AM2.3)."""
+        label (AM5.4). Otherwise Open Food Facts, then on the phone S-kaupat when Open Food Facts doesn't have it
+        all (AM13.5), and typing the label when neither does (AM2.3)."""
         try:
             barcode = cleanBarcode(text)
         except ValueError as problem:
@@ -287,23 +290,44 @@ class AmbrosiaBase:
                            "finds it.", barcode=barcode)
             return
         self.model.busy = "Looking it up…"
+        product, problem = None, None
+        shopToo = weighed is None and self.mode == "phone"  # S-kaupat lists no weighed packs (AM13.4)
         try:
             product = await (self.foodSource.lookUp(barcode) if weighed is None
                              else self.foodSource.lookUpWeighed(barcode))
-        except FoodSourceError as problem:
-            self.model.notice = str(problem)
-            return
+        except FoodSourceError as error:
+            problem = error
+        try:
+            if shopToo and not (product and product.complete):
+                fromShop = await self._fromShop(barcode)
+                if fromShop is not None and (fromShop.complete or product is None):
+                    product, problem = fromShop, None
         finally:
             self.model.busy = ""
+        if problem is not None:
+            self.model.notice = str(problem)
+            return
         if product is None:
-            why = (f"Barcode {barcode} isn't in Open Food Facts. Type it from the label once, and the next scan finds "
-                   "it." if weighed is None else "A weighed pack Open Food Facts doesn't have: type it from the label "
-                   "once, per 100 g, and every pack of it is found whatever it weighs.")
+            why = (f"Barcode {barcode} isn't in Open Food Facts{' or S-kaupat' if shopToo else ''}. Type it from the "
+                   "label once, and the next scan finds it." if weighed is None else "A weighed pack Open Food Facts "
+                   "doesn't have: type it from the label once, per 100 g, and every pack of it is found whatever it "
+                   "weighs.")
             self.typeLabel(why, barcode=barcode, weighedG=weighedG)
         elif not product.complete:
             self.typeLabel(product.labelWhy, product=product, weighedG=weighedG)
         else:
             self.pick(product.asFood(), weighedG)
+
+    async def _fromShop(self, barcode: str) -> Product | None:
+        """S-kaupat's product, or None when it doesn't sell it or can't be asked. A page it changed goes on the
+        Problems page, so a scan that quietly stopped finding things can be told apart (AM13.5)."""
+        try:
+            return await self.shopSource.lookUp(barcode)
+        except PageChanged as problem:
+            self.log.problem("sKaupat", str(problem))
+        except FoodSourceError:
+            pass  # no connection: Open Food Facts' answer says what's wrong, if anything
+        return None
 
     def pick(self, food: Food, weighedG: float | None = None) -> None:
         """How much (4a): a serving if the food has one, else 100 g (or ml). A weighed pack's weight only fills in

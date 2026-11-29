@@ -11,7 +11,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from ambrosiaStandIn import FakeOpenFoodFacts, PhoneServices, bulkInCloud, inCloud
+from ambrosiaStandIn import FakeOpenFoodFacts, FakeSKaupat, PhoneServices, bulkInCloud, inCloud
 from cloudStandIn import CloudStandIn
 from driveStandIn import DriveStandIn
 from screenTestKit import draw, find, press, useLoop, visibleTexts
@@ -22,6 +22,7 @@ from ambrosia.phoneApp import PhoneApp
 from ambrosia.rules.foods import Food, Values
 from ambrosia.screens.root import AmbrosiaApp
 from ambrosia.sources.openFoodFacts import OpenFoodFacts
+from ambrosia.sources.sKaupat import SKaupat
 from ambrosia.tables import appSchema
 from usefulShared.backup.backupFile import readBackupZip
 from usefulShared.backup.driveApi import DriveApi
@@ -50,7 +51,8 @@ class Phone:
         net = FakeOpenFoodFacts()
         self.app = PhoneApp(config, str(self.folder), self.services, AppLog(str(self.folder), self.clock), self.clock,
                             lambda: self.clock().date(), cloud=self.cloud, drive=DriveApi(self.drive),
-                            foodSource=OpenFoodFacts("0.1-alpha", net, clock=lambda: 1e12))
+                            foodSource=OpenFoodFacts("0.1-alpha", net, clock=lambda: 1e12),
+                            shopSource=SKaupat("0.1-alpha", FakeSKaupat()))
         self.run(self.app.start())
         return self.app
 

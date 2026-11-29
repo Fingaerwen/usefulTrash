@@ -32,6 +32,7 @@ perMinute = {"lookup": 15, "search": 10}
 searchLangs = "fi,en"  # names in Finnish and English (AM13.1)
 inFinland = 'countries:"en:finland"'
 credit = "Packaged foods: Open Food Facts, under the Open Database License (openfoodfacts.org)."
+sourceNames = {"openFoodFacts": "Open Food Facts", "sKaupat": "S-kaupat"}
 
 
 class FoodSourceError(Exception):
@@ -40,8 +41,8 @@ class FoodSourceError(Exception):
 
 @dataclass(frozen=True, slots=True)
 class Product:
-    """A product as Open Food Facts has it. Any of the four values may be missing. Then you type it from the
-    label (AM2.3), starting from what's known."""
+    """A product as Open Food Facts has it, or S-kaupat (AM13.5, sources/sKaupat.py). Any of the four values may be
+    missing. Then you type it from the label (AM2.3), starting from what's known."""
 
     barcode: str
     name: str
@@ -55,6 +56,7 @@ class Product:
     packG: float | None
     kcalFromKj: bool = False  # the label only gave kJ, so kcal was worked out from it
     chainBrand: bool = False  # one of your shops' own brands (AM13.1)
+    source: str = "openFoodFacts"  # or sKaupat
 
     @property
     def complete(self) -> bool:
@@ -64,18 +66,19 @@ class Product:
     @property
     def labelWhy(self) -> str:
         """Why this one is typed from the label (AM2.3), in plain words. "" when it can be logged as it is."""
+        source = sourceNames[self.source]
         if None in (self.kcal, self.proteinG, self.fatG, self.carbsG) or not self.name:
-            return "Open Food Facts doesn't have all four values for this one: type the rest from the label."
+            return f"{source} doesn't have all four values for this one: type the rest from the label."
         try:
             checkValues(self.asFood().per100)
         except FoodProblem:
-            return "Open Food Facts' values for this one can't be right: check them against the label."
+            return f"{source}'s values for this one can't be right: check them against the label."
         return ""
 
     def asFood(self) -> Food:
         """The product as a food to log. Only when complete."""
         values = Values(round(self.kcal, 1), round(self.proteinG, 2), round(self.fatG, 2), round(self.carbsG, 2))
-        return Food("", "openFoodFacts", self.name, values, self.brand, self.barcode, unit=self.unit,
+        return Food("", self.source, self.name, values, self.brand, self.barcode, unit=self.unit,
                     servingG=self.servingG, packG=self.packG)
 
 

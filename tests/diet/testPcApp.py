@@ -10,7 +10,7 @@ import sys
 from pathlib import Path
 
 import pytest
-from ambrosiaStandIn import FakeOpenFoodFacts, PcServices, PhoneServices, bulkInCloud
+from ambrosiaStandIn import FakeOpenFoodFacts, FakeSKaupat, PcServices, PhoneServices, bulkInCloud
 from cloudStandIn import CloudStandIn
 from driveStandIn import DriveStandIn
 from screenTestKit import draw, find, press, useLoop
@@ -20,6 +20,7 @@ from ambrosia.pcApp import PcApp
 from ambrosia.rules.foods import Food, Values
 from ambrosia.screens.root import AmbrosiaApp
 from ambrosia.sources.openFoodFacts import OpenFoodFacts
+from ambrosia.sources.sKaupat import SKaupat
 from ambrosia.tables import appSchema
 from usefulShared.backup.backupFile import readBackupZip
 from usefulShared.backup.driveApi import DriveApi
@@ -58,7 +59,8 @@ def pcView(cloud: CloudStandIn, clock: FakeClock, loop, drive: DriveStandIn | No
     """A browser tab with the PC view, signed in through its screen."""
     app = PcApp(config, PcServices(userA), AppLog(None, clock), clock, lambda: clock().date(), cloud=cloud,
                 drive=DriveApi(drive or DriveStandIn()),
-                foodSource=OpenFoodFacts("0.1-alpha", FakeOpenFoodFacts(), clock=lambda: 1e12))
+                foodSource=OpenFoodFacts("0.1-alpha", FakeOpenFoodFacts(), clock=lambda: 1e12),
+                shopSource=SKaupat("0.1-alpha", FakeSKaupat()))
     loop.run_until_complete(app.start())
     assert app.model.screen == "signIn"
     press(find(draw(AmbrosiaApp, app, app.model), "Sign in with Google", "Button"))

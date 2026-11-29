@@ -6,7 +6,10 @@ import json
 import pytest
 
 from ambrosia.sources.genericFoods import GenericFoods
+from ambrosiaStandIn import skPage
+
 from ambrosia.sources.openFoodFacts import FoodSourceError, OpenFoodFacts, productFromJson
+from ambrosia.sources.sKaupat import PageChanged, SKaupat, packSize, productFromPage
 from usefulShared.cloud.supabaseApi import CloudError
 
 generic = GenericFoods()
@@ -206,3 +209,90 @@ def testAWeighedPackByItsItem():
     assert not product.complete and product.kcal == 110 and product.barcode == "2301234500006"
     net = FakeNet({"search.openfoodfacts.org": (200, json.dumps({"hits": packs[2:]}).encode())})
     assert run(OpenFoodFacts("0.1-alpha", net).lookUpWeighed("2301234500006")) is None
+
+
+# --- S-kaupat, the phone's fallback for scans (AM13.5) ------------------------------------------------------------
+
+ingman = skPage("6413300025392", "Ingman Pehmeä Mieto maitorahka 500 g laktoositon", "Ingman",
+                {"Energia": "245 kJ / 58 kcal", "Rasvaa": "0,2 g", "- josta tyydyttyneitä rasvoja": "0,1 g",
+                 "Hiilihydraattia": "4 g", "- josta sokereita": "4 g", "Proteiinia": "10 g", "Suola": "0,10 g"})
+
+
+def testAnSKaupatPageAsAProduct():
+    product = productFromPage(ingman, "6413300025392")
+    assert (product.name, product.brand, product.unit, product.packG, product.source) == (
+        "Pehmeä Mieto maitorahka 500 g laktoositon", "Ingman", "g", 500, "sKaupat")
+    assert (product.kcal, product.proteinG, product.fatG, product.carbsG) == (58, 10, 0.2, 4)
+    food = product.asFood()
+    assert product.complete and food.source == "sKaupat" and food.barcode == "6413300025392"
+
+
+def testSKaupatNumbersAsTheLabelWritesThem():
+    bar = productFromPage(skPage("6430033521663", "Deliciest Maisku Rahkavälipalapatukka suklaa 38 g", "Deliciest",
+                                 {"Energia": "1 611 kJ / 387 kcal", "Rasvaa": "28 g", "Hiilihydraattia": "26 g",
+                                  "Proteiinia": "7,8 g"}), "6430033521663")
+    assert (bar.kcal, bar.proteinG, bar.packG, bar.kcalFromKj) == (387, 7.8, 38, False)
+    juice = productFromPage(skPage("6408430000012", "Rainbow appelsiinitäysmehu 1 l", "Rainbow",
+                                   {"Energia": "184 kJ", "Rasva": "< 0,5 g", "Hiilihydraatit": "9,5 g",
+                                    "Proteiini": "0,7 g"}, per="100 ml"), "6408430000012")
+    assert juice.unit == "ml" and juice.kcalFromKj and juice.kcal == pytest.approx(44, abs=0.1)
+    assert (juice.fatG, juice.carbsG, juice.packG, juice.chainBrand) == (0.5, 9.5, 1000, True)
+    banana = productFromPage(skPage("2000000000001", "Banaani", ""), "2000000000001")
+    assert banana.name == "Banaani" and not banana.complete and "S-kaupat doesn't have" in banana.labelWhy
+
+
+@pytest.mark.parametrize("name, size", [
+    ("Valio rahka 200 g", 200), ("Kotimaista kaurahiutale 1 kg", 1000), ("Coca-Cola 6 x 330 ml", 1980),
+    ("Mehu 1,5 l", 1500), ("Kerma 2 dl laktoositon", 200), ("Banaani", None), ("Iso pakkaus 20 kg", None),
+])
+def testPackSizeFromTheName(name, size):
+    assert packSize(name) == size
+
+
+@pytest.mark.parametrize("page", [
+    "<html>no data</html>", '<script id="__NEXT_DATA__">{broken</script>',
+    '<script id="__NEXT_DATA__">{"props": {"pageProps": {}}}</script>',
+    skPage("6400000000000", "Another product"),  # the page holds another barcode's product
+])
+def testAPageWithoutTheProductIsNotRead(page):
+    assert productFromPage(page, "6413300025392") is None
+
+
+class ShopNet:
+    def __init__(self, answers):
+        self.answers, self.asked = answers, []
+
+    async def __call__(self, method, url, headers, body):
+        self.asked.append((url, headers))
+        answer = self.answers[len(self.asked) - 1]
+        if isinstance(answer, Exception):
+            raise answer
+        return answer
+
+
+def testSKaupatFollowsItsOneRedirectToTheSameBarcode():
+    net = ShopNet([(308, b"/tuote/ingman-pehmea-mieto-maitorahka-500-g-laktoositon/6413300025392"),
+                   (200, ingman.encode())])
+    product = run(SKaupat("0.3-alpha", net).lookUp("6413300025392"))
+    assert product.complete and [url for url, _ in net.asked] == [
+        "https://www.s-kaupat.fi/tuote/x/6413300025392",
+        "https://www.s-kaupat.fi/tuote/ingman-pehmea-mieto-maitorahka-500-g-laktoositon/6413300025392"]
+    assert net.asked[0][1]["User-Agent"] == "Ambrosia/0.3-alpha (https://github.com/Fingaerwen/usefulTrash)"
+
+
+@pytest.mark.parametrize("answers, outcome", [
+    ([(404, b"Sivua ladataan")], None),
+    ([(308, b"/tuote/x/6413300025392"), (404, b"")], None),
+    ([(308, b"https://elsewhere.example/tuote/a/6413300025392")], PageChanged),
+    ([(308, b"/tuote/other/6400000000000")], PageChanged),
+    ([(200, b"<html>a new design</html>")], PageChanged),
+    ([(500, b"")], FoodSourceError),
+    ([CloudError(0, "network", "offline")], FoodSourceError),
+])
+def testSKaupatAnswers(answers, outcome):
+    lookUp = SKaupat("0.3-alpha", ShopNet(answers)).lookUp("6413300025392")
+    if outcome is None:
+        assert run(lookUp) is None
+    else:
+        with pytest.raises(outcome):
+            run(lookUp)

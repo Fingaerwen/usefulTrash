@@ -19,7 +19,7 @@ from usefulShared.tables import idNamespace
 meals = ("breakfast", "lunch", "dinner", "snacks")  # AM2.5, in the day's order
 mealNames = {"breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "snacks": "Snacks"}
 portions = ("grams", "servings", "pack")  # AM2.4: grams, servings, or part of the pack
-sources = ("openFoodFacts", "usda", "label")
+sources = ("openFoodFacts", "sKaupat", "usda", "label")  # sKaupat needs cloud upgrade 005 (AM13.5)
 maxGrams = 10_000.0  # one entry. More is a typing mistake
 
 
@@ -58,7 +58,7 @@ class Food:
     """A food with its values per 100 g (100 ml when unit is "ml", 1 ml counts as 1 g, 4e)."""
 
     foodId: str
-    source: str  # openFoodFacts, usda or label
+    source: str  # openFoodFacts, sKaupat, usda or label
     name: str
     per100: Values
     brand: str = ""

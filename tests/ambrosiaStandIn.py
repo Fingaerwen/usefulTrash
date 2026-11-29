@@ -11,6 +11,7 @@ from typing import Any
 
 from ambrosia.appBase import AmbrosiaBase
 from ambrosia.sources.openFoodFacts import OpenFoodFacts
+from ambrosia.sources.sKaupat import SKaupat
 from usefulShared.platform.appLog import AppLog
 from usefulShared.platform.problems import SyncFacts
 from usefulShared.tables import editTime
@@ -45,6 +46,34 @@ class FakeOpenFoodFacts:
             if f"/product/{barcode}.json" in url:
                 return 200, json.dumps({"status": 1, "product": product}).encode()
         return 404, b'{"status": 0, "status_verbose": "product not found"}'
+
+
+def skPage(ean: str, name: str, brand: str = "", nutrients: dict[str, str] | None = None, per: str = "100 g") -> str:
+    """A product page the way S-kaupat writes it (AM13.5): the product in __NEXT_DATA__'s Apollo cache."""
+    product = {"__typename": "Product", "ean": ean, "name": name, "brandName": brand or None,
+               "productDetails": {"nutrients": [{"referenceQuantity": per, "nutrients": [
+                   {"name": label, "value": value} for label, value in (nutrients or {}).items()]}]}}
+    data = {"props": {"pageProps": {"apolloState": {f'Product:{{"id":"{ean}","storeId":"513971200"}}': product,
+                                                    "ROOT_QUERY": {"__typename": "Query"}}}}}
+    return f'<html><head><script id="__NEXT_DATA__" type="application/json">{json.dumps(data)}</script></head></html>'
+
+
+class FakeSKaupat:
+    """S-kaupat's product pages from a dict of barcode to page: any name in the address is redirected to the
+    shop's own, an unknown barcode is 404."""
+
+    def __init__(self, pages: dict[str, str] | None = None):
+        self.pages = pages or {}
+        self.asked: list[str] = []
+
+    async def __call__(self, method, url, headers, body):
+        self.asked.append(url)
+        found = re.fullmatch(r"https://www\.s-kaupat\.fi/tuote/([0-9a-z-]+)/([0-9]+)", url)
+        if not found or found.group(2) not in self.pages:
+            return 404, b"<html>Sivua ladataan...</html>"
+        if found.group(1) == "x":
+            return 308, f"/tuote/the-shops-name/{found.group(2)}".encode()
+        return 200, self.pages[found.group(2)].encode()
 
 
 class FakeScanner:
@@ -156,11 +185,13 @@ class StandInApp(AmbrosiaBase):
     """The controller over rows kept in memory."""
 
     def __init__(self, userId: str, clock, localToday, mode: str = "phone", products: dict | None = None,
-                 rows: dict[str, list[dict[str, Any]]] | None = None):
+                 rows: dict[str, list[dict[str, Any]]] | None = None, shopPages: dict[str, str] | None = None):
         self.mode = mode
         self.net = FakeOpenFoodFacts(products)
+        self.shop = FakeSKaupat(shopPages)
         super().__init__(config, Services(), AppLog(None, clock), clock, localToday,
-                         foodSource=OpenFoodFacts("0.1-alpha", self.net, clock=lambda: 1e9))
+                         foodSource=OpenFoodFacts("0.1-alpha", self.net, clock=lambda: 1e9),
+                         shopSource=SKaupat("0.1-alpha", self.shop))
         self.startActions(userId)
         self.dismissed = None
         self.foodSource.clock = lambda: 1e12 + len(self.net.asked) * 100  # no waiting between calls in tests

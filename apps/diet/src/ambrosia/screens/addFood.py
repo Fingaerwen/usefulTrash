@@ -21,6 +21,7 @@ from ambrosia.rules.foods import FoodProblem, gramsFor, mealNames, meals, packTe
 from ambrosia.screens.common import Notice, backButton, dayText
 from ambrosia.sources.genericFoods import credit as genericCredit
 from ambrosia.sources.openFoodFacts import credit as packagedCredit
+from ambrosia.sources.sKaupat import credit as shopCredit
 from ambrosia.screens.look import (
     card,
     faint,
@@ -64,7 +65,8 @@ def AddScreen(app, model):
             parts.append(BarcodePart(app))
     parts.append(ft.Row([faint("Not there?"), ft.TextButton("Type it from the label", on_click=lambda e: app.typeLabel(
         "Type it from the pack's label, per 100 g (or 100 ml). It's saved as one of your foods."))], spacing=0))
-    parts.append(faint(f"{genericCredit} {packagedCredit}", size=11))  # what their licences ask for
+    credits = f"{genericCredit} {packagedCredit}" + (f" {shopCredit}" if app.mode == "phone" else "")
+    parts.append(faint(credits, size=11))  # what their licences ask for, and where scans come from (AM13.5)
     return screen(parts)
 
 

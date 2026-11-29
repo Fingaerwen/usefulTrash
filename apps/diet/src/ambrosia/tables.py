@@ -17,7 +17,7 @@ appSchema = 4
 # comes from its barcode or its USDA number, so the phone and the PC view saving it make one row.
 foods = table(
     "foods",
-    Column("source", "text"),  # openFoodFacts, usda or label
+    Column("source", "text"),  # openFoodFacts, sKaupat (from upgrade 005), usda or label
     Column("barcode", "text", required=False),  # digits. Empty for a USDA food or a label typed without one
     Column("usdaId", "integer", required=False),  # FoodData Central's number, for a USDA food
     Column("name", "text"),

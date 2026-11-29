@@ -6,7 +6,7 @@ import datetime as dt
 import json
 
 import pytest
-from ambrosiaStandIn import FakeFile, StandInApp
+from ambrosiaStandIn import FakeFile, StandInApp, skPage
 
 from ambrosia.actions import waterRowId
 from ambrosia.rules.foods import foodRowId
@@ -170,6 +170,66 @@ def testThePcViewTypesAWeighedPackFromTheLabel(clock):
     app.openAdd("dinner")
     run(app.useBarcode("2301234504004"))
     assert app.model.screen == "label" and app.model.label.weighedG == 400 and not app.net.asked
+
+
+oats = skPage("6415712000813", "Kotimaista kaurahiutale 1 kg", "Kotimaista",
+              {"Energia": "1\u00a0540 kJ / 370 kcal", "Rasvaa": "6,5 g", "Hiilihydraattia": "58 g",
+               "Proteiinia": "14 g"})
+ryeFromShop = skPage("6411401015090", "Fazer Ruispala 6 kpl 330 g", "Fazer",
+                     {"Energia": "1\u00a0010 kJ / 240 kcal", "Rasvaa": "2 g", "Hiilihydraattia": "41 g",
+                      "Proteiinia": "9 g"})
+
+
+def testSKaupatFillsInWhatOpenFoodFactsDoesntHave(clock):
+    """AM13.5: on the phone a barcode Open Food Facts doesn't have, or has with values missing, is looked up in
+    S-kaupat. Found with all four values, it's logged like any food and saved as S-kaupat's."""
+    app = makeApp(clock, shopPages={"6415712000813": oats, "6411401015090": ryeFromShop})
+    app.openAdd("breakfast")
+    run(app.useBarcode("6415712000813"))  # not in Open Food Facts at all
+    picked = app.model.picked
+    assert app.model.screen == "amount" and (picked.food.name, picked.food.packG) == ("Kaurahiutale 1 kg", 1000)
+    run(app.saveAmount("grams", 80, "breakfast"))
+    [food] = live(app, "foods")
+    assert (food["source"], food["kcal"], food["proteinG"]) == ("sKaupat", 370, 14)
+    app.openAdd("lunch")
+    run(app.useBarcode("6411401015090"))  # Open Food Facts lacks its fat and carbs
+    assert app.model.screen == "amount" and app.model.picked.food.per100.carbsG == 41
+    assert app.model.picked.food.source == "sKaupat"
+    asked = len(app.shop.asked)
+    run(app.useBarcode("3017620422003"))  # complete in Open Food Facts: S-kaupat isn't asked
+    assert app.model.picked.food.name == "Nutella" and len(app.shop.asked) == asked
+
+
+def testNeitherHasIt(clock):
+    app = makeApp(clock)
+    app.openAdd("dinner")
+    run(app.useBarcode("4002239010306"))
+    assert app.model.screen == "label" and "isn't in Open Food Facts or S-kaupat" in app.model.label.why
+    run(app.useBarcode("6411401015090"))  # S-kaupat doesn't have it, so Open Food Facts' half starts the label
+    assert app.model.label.kcal == "250" and app.model.label.fatG == ""
+
+
+def testSKaupatOnlyForOrdinaryBarcodesOnThePhone(clock):
+    """Shop's own codes and weighed packs never go there, and the PC view never asks it (AM13.5)."""
+    app = makeApp(clock)
+    app.openAdd("dinner")
+    for barcode in ("2000000000008", "2301234504004"):
+        run(app.useBarcode(barcode))
+    assert app.shop.asked == []
+    pc = makeApp(clock, mode="pc", shopPages={"6415712000813": oats})
+    pc.openAdd("lunch")
+    run(pc.useBarcode("6415712000813"))
+    assert pc.model.screen == "label" and pc.shop.asked == []
+    assert pc.model.label.why == "Barcode 6415712000813 isn't in Open Food Facts. Type it from the label once, and " \
+                                 "the next scan finds it."
+
+
+def testAChangedSKaupatPageGoesOnTheProblemsPage(clock):
+    app = makeApp(clock, shopPages={"6415712000813": "<html>a new design</html>"})
+    app.openAdd("breakfast")
+    run(app.useBarcode("6415712000813"))
+    assert app.model.screen == "label" and "isn't in Open Food Facts or S-kaupat" in app.model.label.why
+    assert any("S-kaupat's product page has changed" in entry.plainWords for entry in app.log.entries())
 
 
 def testMissingValuesStartTheLabelWithWhatsKnown(clock):
