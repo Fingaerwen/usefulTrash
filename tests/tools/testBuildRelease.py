@@ -1,7 +1,5 @@
 """Tests for the release script's own rules (tools/buildRelease.py). The full run needs the signing key."""
 
-import re
-
 import pytest
 
 import buildRelease
@@ -10,19 +8,28 @@ import makeSigningKey
 talon, ambrosia = buildRelease.apps["talon"], buildRelease.apps["ambrosia"]
 
 
+def testVersionCodesGoUpWithFullStepsAndSmallFixes():
+    """V3b: 0.7-alpha is a full step, 0.7.1-alpha a small fix after it, and each versionCode is above the last."""
+    order = ["0.6-alpha", "0.6.1-alpha", "0.7-alpha", "0.7.1-alpha", "0.7.2-alpha", "0.7.10-alpha", "0.8-alpha"]
+    codes = [buildRelease.versionCode(version) for version in order]
+    assert codes == [600, 601, 700, 701, 702, 710, 800] and codes == sorted(codes)
+    for wrong in ("0.7.0-alpha", "0.7", "1.0-alpha", "0.7.1", "0.7.100-alpha", "0.7-beta", "v0.7-alpha"):
+        assert buildRelease.versionCode(wrong) is None
+
+
 def testVersionCodesOfEarlierReleasesFromTheirTags():
-    tags = ["gym-v0.1-alpha", "gym-v0.12-alpha", "other-v1", "gym-v1.0", "ambrosia-v0.1-alpha"]
-    assert buildRelease.releasedBuildNumbers(tags, "gym-v") == [1, 12]
-    assert buildRelease.releasedBuildNumbers(tags, "ambrosia-v") == [1]
+    tags = ["gym-v0.1-alpha", "gym-v0.12-alpha", "gym-v0.7.1-alpha", "other-v1", "gym-v1.0", "ambrosia-v0.1-alpha"]
+    assert buildRelease.releasedBuildNumbers(tags, "gym-v") == [100, 1200, 701]
+    assert buildRelease.releasedBuildNumbers(tags, "ambrosia-v") == [100]
 
 
 def testTheTagSaysWhichApp():
     """Talon keeps Gym Tracker's gym-v tags (AM1.4). Ambrosia's are its own (4h)."""
     assert (talon.tagPrefix, talon.title, talon.folder.name) == ("gym-v", "Talon", "gym")
     assert (ambrosia.tagPrefix, ambrosia.title, ambrosia.folder.name) == ("ambrosia-v", "Ambrosia", "diet")
-    for app in (talon, ambrosia):  # each version as written, and its versionCode is the middle number (12b)
-        version, versionCode = buildRelease.versionInfo(app)
-        assert re.fullmatch(r"0\.\d+-alpha", version) and versionCode == int(version.split(".")[1].removesuffix("-alpha"))
+    for app in (talon, ambrosia):  # each version as written (V3b). Its versionCode is checked in its own testVersion
+        version, _ = buildRelease.versionInfo(app)
+        assert buildRelease.versionCode(version) is not None
 
 
 def testTheCommandLineNamesTheApps():

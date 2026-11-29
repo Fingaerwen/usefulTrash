@@ -90,14 +90,20 @@ def versionInfo(app: App) -> tuple[str, int]:
     return settings["project"]["version"], settings["tool"]["flet"]["build_number"]
 
 
+def versionCode(version: str) -> int | None:
+    """Android's versionCode for a version (12b, V3b): the middle number times 100 plus the third, so 0.7-alpha → 700,
+    a small fix after it 0.7.1-alpha → 701 and the next full step 0.8-alpha → 800. None when it isn't a version like
+    0.7-alpha or 0.7.1-alpha (a full step has no third number, so no 0.7.0-alpha)."""
+    match = re.fullmatch(r"0\.(\d+)(?:\.([1-9]\d?))?-alpha", version)
+    return None if match is None else int(match.group(1)) * 100 + int(match.group(2) or 0)
+
+
 def releasedBuildNumbers(tags: list[str], tagPrefix: str) -> list[int]:
-    """The versionCodes of an app's earlier releases, from their tags (gym-v0.3-alpha → 3)."""
-    numbers = []
-    for tag in tags:
-        match = re.fullmatch(rf"{re.escape(tagPrefix)}0\.(\d+)-alpha", tag)
-        if match:
-            numbers.append(int(match.group(1)))
-    return numbers
+    """The versionCodes of an app's earlier releases, from their tags (gym-v0.7.1-alpha → 701). The releases from before
+    the third number (Talon up to 0.6-alpha, Ambrosia up to 0.3-alpha) had the middle number as theirs, which is
+    below what this gives them, so the check that a new versionCode is higher still holds."""
+    codes = (versionCode(tag.removeprefix(tagPrefix)) for tag in tags if tag.startswith(tagPrefix))
+    return [code for code in codes if code is not None]
 
 
 def readSigningValues() -> dict[str, str]:
