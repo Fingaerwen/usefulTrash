@@ -15,15 +15,14 @@ def testShownVersionMatchesTheBuild():
 
 
 def testVersionsLookLike0Point7Or0Point7Point1Alpha():
-    """0.3-alpha → 0.4-alpha for a full step, 0.4.1-alpha for small fixes after it (V3a, V3b)."""
+    """0.4-alpha → 0.5-alpha for a full step, 0.4.1-alpha for small fixes after it (V3a, V3b)."""
     assert buildRelease.versionCode(appVersion) is not None
 
 
 def testVersionCodeFollowsTheVersion():
-    """The middle number times 100 plus the third (12b, V3b). 0.3-alpha came out before that with the middle number
-    as its versionCode, so it keeps 3 until 0.4-alpha."""
-    versionCode = settings["tool"]["flet"]["build_number"]
-    assert versionCode == buildRelease.versionCode(appVersion) or (appVersion, versionCode) == ("0.3-alpha", 3)
+    """The middle number times 100 plus the third (12b, V3b), so 0.4-alpha is 400. Up to 0.3-alpha it was the
+    middle number alone, which is below, so Android takes 0.4-alpha as the update it is."""
+    assert settings["tool"]["flet"]["build_number"] == buildRelease.versionCode(appVersion)
 
 
 def testTheAppIsCalledAmbrosia():

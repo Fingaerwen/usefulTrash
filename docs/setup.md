@@ -339,3 +339,34 @@ decided.
 7. **The PC view:** its search finds Fineli's foods too (no packaged foods there, as before), and its credit line
    names Fineli.
 
+## 11. Ambrosia 0.4-alpha, in order, and its check on your phone
+Your sprint from 2026-11-30 (`apps/diet/docs/plan.md` AM14, section 4m):
+- **Protein per meal:** each meal card says its protein next to its kcal (AM14.1).
+- **Copy a meal:** + on a meal → **Copy a meal** lists the last 14 days' meals, a tap logs the same foods and
+  amounts into the meal you came from (AM14.2).
+- **The evening reminder:** at 20:00 a notification says what's left of the day's kcal and protein, and it moves
+  as you log (AM14.3). Android asks Ambrosia once whether it may notify.
+- **Cut mode** for the weekly check, if it's built by then (AM14.4, gate 5 at max effort).
+
+No cloud upgrade: everything rides on the tables the cloud already has. Ambrosia's versionCode is 400 from this
+release on (V3b in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3.
+
+**Release day, in order:**
+1. **Ambrosia has synced:** no `N waiting` beside the date.
+2. I run `python3 tools/buildRelease.py ambrosia --cloudReady` (section 5): the checks, the signed APK, the tag
+   `ambrosia-v0.4-alpha` and the site with Ambrosia's new PC view. Talon's PC view stays as it is.
+3. You create the release on GitHub from the link it prints: `Ambrosia 0.4-alpha`, not a pre-release, with
+   `Ambrosia-0.4-alpha.apk`. Obtainium picks it up as an update. If you publish it before step 2 runs, that's fine
+   now: the script picks up the tag GitHub made (RL5.1).
+
+**Then on the phone** (anything that looks wrong: ⋮ → Problems → **Copy**, and paste it to me):
+1. **The update:** ⋮ → Problems says `Ambrosia 0.4-alpha · schema 5`, with the same data and still signed in.
+2. **Notifications:** at the first start Android asks whether Ambrosia may send notifications. Allow it.
+3. **Protein per meal:** a meal with food says `… kcal · … g protein` beside its name.
+4. **Copy a meal:** + on Lunch → **Copy a meal**. Yesterday's meals are there, each with its foods. Tap one and
+   its foods show up in today's Lunch with the same amounts. Delete them again if you didn't eat them.
+5. **The reminder:** with food left before 20:00, a notification **Food left today** arrives at 20:00 with the
+   kcal and protein still left. Log something before then and the number in it follows. Android's settings for
+   Ambrosia list its own channel, **Food left today**, which mutes it alone.
+6. **The PC view:** Copy a meal is there too, and the meal cards show their protein.
+
