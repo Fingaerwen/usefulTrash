@@ -247,6 +247,12 @@ come, and a day OHealth hadn't handed over yet came through once OHealth was ope
 5. You create both releases on GitHub from the links it prints: `Talon 0.6-alpha` and `Ambrosia 0.2-alpha`, not
    pre-releases, each with the APK it names. Obtainium's filters pick each up as an update.
 
+**Checked over USB on 2026-11-29, with section 10's check, since these releases reached the phone then:** Talon
+says `Talon 0.6-alpha · schema 4`, synced and nothing waiting with the cloud at 005, 5's day strip is there, 6
+(an entry opens with Save and Delete) and 9 (the water field opens in its own row above the keyboard) passed.
+Left, skipped for now: 2 (Health Connect's Allow is yours to tap), 3, 4, 5's day ahead, 7 (your powder's
+values) and 8.
+
 **Then on the phone** (anything that looks wrong: ⋮ → Problems → **Copy**, and paste it to me):
 1. **The updates:** ⋮ → Problems says `Talon 0.6-alpha · schema 4` and `Ambrosia 0.2-alpha · schema 4`, with the
    same data and still signed in.
@@ -304,6 +310,15 @@ need it. Talon 0.6-alpha's GitHub release, held since section 9, can go out the 
 5. You create the release on GitHub from the link it prints: `Ambrosia 0.3-alpha`, not a pre-release, with
    `Ambrosia-0.3-alpha.apk`. If you want Talon 0.6 out too: `Talon 0.6-alpha` from the tag `gym-v0.6-alpha`, with
    `apps/gym/build/release/Talon-0.6-alpha.apk` (its checks are section 9's). Obtainium picks each up as an update.
+
+**Checked over USB on 2026-11-29:** 1 (`Ambrosia 0.3-alpha · schema 5 · started in 0.5 s`, synced, signed in,
+same data), 2 (`rahka`: Fineli's `Quark, <0.5% fat` first with its Finnish name, packaged results Finnish with
+Rainbow on top), 3's phone half (`Chicken breast strips without skin` first, 100 g added to Snacks and sent, so
+the cloud takes Fineli's foods) and 6 (`Egg, whole, cooked, omelet` from USDA opens from Recent with its values)
+passed. Left, skipped for now: 3's PC half, 4 and 5 (your scans) and 7. The test chicken strips are still in
+Snacks on 29 Nov. Delete them if you didn't eat them. Seen: 5 of 9 packaged `rahka` results have values
+missing, and S-kaupat only fills in scans. Asking S-kaupat for a tapped search result too was offered, not
+decided.
 
 **Then on the phone** (anything that looks wrong: ⋮ → Problems → **Copy**, and paste it to me):
 1. **The update:** ⋮ → Problems says `Ambrosia 0.3-alpha · schema 5`, with the same data and still signed in.
