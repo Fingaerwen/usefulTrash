@@ -214,9 +214,10 @@ backup exists (the PC view's Back up now, skipped on 2026-10-28 because of a bug
 ## 9. Talon 0.6-alpha and Ambrosia 0.2-alpha with cloud upgrade 004, in order, and their check on your phone
 **Done on 2026-11-29, at max effort:** the backup check (2: both apps backed up the day before), upgrade 004 (3:
 `upgrade 004 done`) and the release run (4): both apps tagged at `aaa1c06`, and the site with both new PC views and
-the privacy page's Health Connect section. 5, the GitHub releases, is held at your request until after your next
-Ambrosia changes. Until then the phone keeps Talon 0.5-alpha and Ambrosia 0.1-alpha, which sync fine with the new
-cloud (plan UP1.1). Check 1 (nothing waiting) before the phone updates. The next Ambrosia release needs a new version,
+the privacy page's Health Connect section. 5, the GitHub releases, was held at your request until after your next
+Ambrosia changes. Talon 0.6-alpha's went out on 2026-11-29 with Ambrosia 0.3-alpha's (section 10), and Ambrosia
+0.2-alpha never got one. Until then the phone kept Talon 0.5-alpha and Ambrosia 0.1-alpha, which synced fine with the
+new cloud (plan UP1.1). Check 1 (nothing waiting) before the phone updates. The next Ambrosia release needs a new version,
 since `ambrosia-v0.2-alpha` is taken: it's 0.3-alpha, in section 10.
 
 Your changes from 2026-11-28, released together (plan HC1.4):
@@ -268,7 +269,14 @@ come, and a day OHealth hadn't handed over yet came through once OHealth was ope
    the keyboard, and it sets only what you added.
 
 ## 10. Ambrosia 0.3-alpha with cloud upgrade 005, in order, and its check on your phone
-**Built on 2026-11-29, waiting for your yes.** Your shops sprint (`apps/diet/docs/plan.md` AM13, section 4l):
+**Released on 2026-11-29, at max effort:** upgrade 005 is in the cloud, the GitHub releases Ambrosia 0.3-alpha
+and Talon 0.6-alpha are out for Obtainium, and the site has Ambrosia 0.3's PC view, the privacy page with S-kaupat
+and the about page's food credits. You made the GitHub releases before the release run (4), with the APKs from the
+trial build, which are the same commit and passed the same checks. So the tag `ambrosia-v0.3-alpha` came from
+GitHub, and the script, which stops when a version's tag exists, wasn't run again: the site went out through its
+publishing step alone. Both APKs on GitHub match the checked builds byte for byte. The phone check below is next.
+
+Your shops sprint (`apps/diet/docs/plan.md` AM13, section 4l):
 - **Your shops:** the phone's packaged-food search in Finnish and English, products sold in Finland first, with
   Pirkka, K-Menu, Rainbow, Kotimaista and X-tra on top (AM13.1).
 - **Weighed packs** (meat, chicken, fish with the weight in the barcode) looked up in Open Food Facts on the phone
