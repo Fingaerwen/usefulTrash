@@ -185,6 +185,7 @@ def testRunningAnUpgradeTwiceIsRefused(database):
     database.fails(cloudScripts[1].read_text(encoding="utf-8"), "has already been run")
     database.fails(cloudScripts[2].read_text(encoding="utf-8"), "has already been run")
     database.fails(cloudScripts[3].read_text(encoding="utf-8"), "has already been run")
+    database.fails(cloudScripts[4].read_text(encoding="utf-8"), "has already been run")
 
 
 def testUpgrade002NeedsUpgrade001First(emptyDatabase):
@@ -207,6 +208,57 @@ def testUpgrade004RunsOnlyRightAfter003(emptyDatabase):
     emptyDatabase.ok(cloudScripts[2].read_text(encoding="utf-8"))
     assert emptyDatabase.ok(cloudScripts[3].read_text(encoding="utf-8"))[-1] == "upgrade 004 done"
     assert emptyDatabase.ok('select "schemaVersion", "minAppSchema" from public."cloudInfo";') == ["4|1"]
+
+
+def testUpgrade005RunsOnlyRightAfter004(emptyDatabase):
+    """AM13.3, AM13.5: Fineli's and S-kaupat's foods, only on a cloud at 004."""
+    for script in cloudScripts[:3]:
+        emptyDatabase.ok(script.read_text(encoding="utf-8"))
+    emptyDatabase.fails(cloudScripts[4].read_text(encoding="utf-8"), "005 needs 004")
+    assert emptyDatabase.ok('select "schemaVersion" from public."cloudInfo";') == ["3"]  # nothing changed
+    emptyDatabase.ok(cloudScripts[3].read_text(encoding="utf-8"))
+    assert emptyDatabase.ok(cloudScripts[4].read_text(encoding="utf-8"))[-1] == "upgrade 005 done"
+    assert emptyDatabase.ok('select "schemaVersion", "minAppSchema" from public."cloudInfo";') == ["5|1"]
+
+
+def testFoodsSavedBefore005StayAsTheyWere(emptyDatabase):
+    """A USDA food and a typed label saved before 005 keep their place (no new edit stamp) and get no Fineli number.
+    The new check holds for them, so the upgrade runs on a cloud with foods in it."""
+    for script in cloudScripts[:4]:
+        emptyDatabase.ok(script.read_text(encoding="utf-8"))
+    usda, label = str(uuid.uuid4()), str(uuid.uuid4())
+    emptyDatabase.ok(newRow("foods", id=f"'{usda}'", source="'usda'", barcode="null", usdaId="171401",
+                            name="'Lard'", kcal="902", proteinG="0", fatG="100", carbsG="0"), asUser=userA)
+    emptyDatabase.ok(newRow("foods", id=f"'{label}'", source="'label'", barcode="'2000000000015'"), asUser=userA)
+    before = emptyDatabase.ok('select "id", "cloudUpdatedAt", "source", "kcal" from public."foods" order by "id";')
+    assert emptyDatabase.ok(cloudScripts[4].read_text(encoding="utf-8"))[-1] == "upgrade 005 done"
+    assert emptyDatabase.ok('select "id", "cloudUpdatedAt", "source", "kcal" from public."foods" order by "id";') == before
+    assert emptyDatabase.ok('select count(*) from public."foods" where "fineliId" is null;') == ["2"]
+
+
+def testFinelisAndSKaupatsFoodsAreKept(database):
+    database.ok(newRow("foods", source="'fineli'", barcode="null", fineliId="858", name="'Egg without shell'",
+                       kcal="140.6", proteinG="12.42", fatG="9.83", carbsG="0.43"), asUser=userA)
+    database.ok(newRow("foods", source="'sKaupat'", barcode="'6413300025392'", name="'Pehmeä Mieto maitorahka'",
+                       brand="'Ingman'", kcal="58", proteinG="10", fatG="0.2", carbsG="4", packG="500"), asUser=userA)
+    assert database.ok('select "source", "fineliId" from public."foods" order by "source";') == [
+        "fineli|858", "sKaupat|"]
+
+
+def testAnOlderAmbrosiaSavingAFoodLeavesItsFineliNumberAlone(database):
+    """Upgrade 005 (AM13.3): Ambrosia 0.2 knows no "fineliId", and its upsert changes only the columns it sends, so
+    a Fineli food it saves again keeps its number."""
+    rowId = str(uuid.uuid4())
+    database.ok(f'insert into public."foods" ("id", "userId", "updatedAt", "source", "fineliId", "name", "unit", '
+                f'"kcal", "proteinG", "fatG", "carbsG") values (\'{rowId}\', \'{userA}\', '
+                f"'2026-11-01 08:00:00+00', 'fineli', 858, 'Egg without shell', 'g', 140.6, 12.42, 9.83, 0.43);",
+                asUser=userA)
+    database.ok(f'insert into public."foods" ("id", "userId", "updatedAt", "source", "name", "unit", "kcal", '
+                f'"proteinG", "fatG", "carbsG") values (\'{rowId}\', \'{userA}\', \'2026-11-01 08:05:00+00\', '
+                f"'fineli', 'Egg without shell', 'g', 140.6, 12.42, 9.83, 0.43) "
+                f'on conflict ("id") do update set "updatedAt" = excluded."updatedAt", "name" = excluded."name";',
+                asUser=userA)
+    assert database.ok(f'select "fineliId" from public."foods" where "id" = \'{rowId}\';') == ["858"]
 
 
 def testAnOlderTalonTypingStepsLeavesHealthConnectsCaloriesAlone(database):
@@ -435,6 +487,8 @@ def testTheAppsAreBuiltForTheLatestUpgrade(database):
 
 @pytest.mark.parametrize(("table", "columns"), [
     ("foods", {"source": "'shop'"}),
+    ("foods", {"source": "'Fineli'"}),
+    ("foods", {"fineliId": "0"}),  # upgrade 005's Fineli number (AM13.3)
     ("foods", {"unit": "'kg'"}),
     ("foods", {"barcode": "'30176x0422003'"}),
     ("foods", {"name": "''"}),

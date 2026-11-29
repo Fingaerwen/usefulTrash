@@ -438,7 +438,7 @@ def testAnOlderTalonLeavesTheWeighInTimeAsItWas(cloud):
 def testEveryRowAmbrosiasActionsMakeFitsTheCloud(cloud):
     """Rows from ambrosia/actions.py at the edges of what it allows (a 300-character name, USDA's lard at 902 kcal,
     a hundredth of a pack, 10 kg in one entry, a long barcode from a search) are all kept by the cloud's checks
-    (cloud/003)."""
+    (cloud/003), and so are a Fineli food and an S-kaupat one (cloud/005, AM13.3, AM13.5)."""
     from ambrosia.actions import AmbrosiaActions
     from ambrosia.rules.foods import Food, Values
     from ambrosia.state import AmbrosiaState
@@ -461,9 +461,20 @@ def testEveryRowAmbrosiasActionsMakeFitsTheCloud(cloud):
     run(actions.saveLabel(Food("", "label", "Rye bread from the counter", Values(220, 7, 1.5, 41), barcode="2000000000015",
                                unit="g", servingG=45)))
     run(actions.setWater(day, 20_000))
+    from ambrosia.sources.genericFoods import GenericFoods
+    from ambrosia.sources.sKaupat import productFromPage
+    from ambrosiaStandIn import skPage
+    oil = GenericFoods().search("rapeseed oil", 1)[0]  # 884 kcal, about as much as Fineli has (887)
+    run(actions.logFood(day, "dinner", oil, "grams", 10))
+    rahka = productFromPage(skPage("6413300025392", "Ingman Pehmeä Mieto maitorahka 500 g laktoositon", "Ingman",
+                                   {"Energia": "245 kJ / 58 kcal", "Rasvaa": "0,2 g", "Hiilihydraattia": "4 g",
+                                    "Proteiinia": "10 g"}), "6413300025392")
+    run(actions.logFood(day, "snacks", rahka.asFood(), "pack", 1))
     api, token = cloud.api(), cloud.tokenFor(userA)
     for tableName, row in saved:
         stamped = dict(row, updatedAt=RealClock()() - dt.timedelta(seconds=1), cloudUpdatedAt=None)
         run(api.upsertRows(tableName, [toCloud(tablesByName[tableName], stamped)], token))
-    assert len(cloudRows(cloud, "foodLogs")) == 3 and len(cloudRows(cloud, "foods")) == 3
+    assert len(cloudRows(cloud, "foodLogs")) == 5 and len(cloudRows(cloud, "foods")) == 5
+    assert {(row["source"], row["fineliId"]) for row in cloudRows(cloud, "foods")} >= {
+        ("fineli", oil.fineliId), ("sKaupat", None)}
     assert 190 < max(len(row["name"]) for row in cloudRows(cloud, "foods")) <= 200  # cut, then trimmed

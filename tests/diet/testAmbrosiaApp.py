@@ -52,7 +52,9 @@ def testSearchingFindsYourFoodsGenericFoodsAndOnThePhonePackagedOnes(clock):
     results = app.model.results
     assert [found.title for found in results.packaged] == ["Nutella · Ferrero"] and results.packagedNote == ""
     run(app.search("chicken breast"))
-    assert app.model.results.generic[0].title.startswith("Chicken, breast")
+    first = app.model.results.generic[0]
+    assert first.title == "Chicken breast strips without skin" and first.food.source == "fineli"
+    assert first.detail.endswith("per 100 g · Broileri, rintafilee, nahaton, suikale, leike")  # its Finnish name
     assert app.model.results.packagedNote == "Nothing found."
 
 

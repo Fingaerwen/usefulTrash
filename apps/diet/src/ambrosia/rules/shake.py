@@ -79,7 +79,7 @@ def withProtein(food: Food, proteinG: float) -> Food:
     per100 = food.per100
     return Food(food.foodId, food.source, food.name,
                 Values(per100.kcal, proteinG * 100 / powderG, per100.fatG, per100.carbsG), food.brand, food.barcode,
-                food.usdaId, food.unit, food.servingG, food.packG)
+                food.usdaId, food.unit, food.servingG, food.packG, food.fineliId)
 
 
 def loggedProtein(log: LoggedFood) -> float:

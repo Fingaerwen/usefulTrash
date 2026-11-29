@@ -302,7 +302,7 @@ def testStep4KeepsAPhonesStepsAndWhatsWaiting(tmp_path, clock):
                                                                   "2026-11-27T20:00:00.000000+00:00"))
     db.execute("insert into \"meta\" values ('userId', ?)", (userA,))
     db.close()
-    assert runPhoneSteps(path, phoneSteps) == 1
+    assert runPhoneSteps(path, phoneSteps) == 2  # step 4, and step 5, empty for Talon (cloud 005 is Ambrosia's)
     store = PhoneStore(path, appTables, clock)
     row = store.row("dailySteps", rowId)
     assert (row["steps"], row["totalKcal"], row["healthReadAt"]) == (9500, None, None)

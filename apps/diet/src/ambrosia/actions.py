@@ -1,6 +1,6 @@
 """Everything Ambrosia changes, as rows (plan 3b: one write path). Each action builds the rows with the columns of
 apps/diet/docs/plan.md 4e (ambrosia/tables.py) and hands them to the store in one go, so they're saved (and later
-sent) together. The store stamps edit times. IDs follow 4e: a food from its barcode or USDA number, a day's water
+sent) together. The store stamps edit times. IDs follow 4e: a food from its barcode, Fineli or USDA number, a day's water
 from the date, an applied bulk-check change from its check's Sunday.
 
 Every row an action makes fits the cloud's checks (cloud/003): names at most 200 characters, values per 100 g that
@@ -43,7 +43,8 @@ def foodRow(food: Food, foodId: str, userId: str) -> dict[str, Any]:
     return {"id": foodId, "userId": userId, "deleted": False, "source": food.source, "barcode": food.barcode or None,
             "usdaId": food.usdaId, "name": _text(food.name), "brand": _text(food.brand) or None, "unit": food.unit,
             "kcal": round(values.kcal, 1), "proteinG": round(values.proteinG, 2), "fatG": round(values.fatG, 2),
-            "carbsG": round(values.carbsG, 2), "servingG": _size(food.servingG), "packG": _size(food.packG)}
+            "carbsG": round(values.carbsG, 2), "servingG": _size(food.servingG), "packG": _size(food.packG),
+            "fineliId": food.fineliId}
 
 
 def _text(value: str) -> str:
@@ -64,7 +65,7 @@ class AmbrosiaActions:
         self.clock = clock
 
     def _foodId(self, food: Food) -> str:
-        return food.foodId or foodRowId(self.userId, food.barcode, food.usdaId) or newRowId()
+        return food.foodId or foodRowId(self.userId, food.barcode, food.usdaId, food.fineliId) or newRowId()
 
     # --- Food --------------------------------------------------------------------------------
 

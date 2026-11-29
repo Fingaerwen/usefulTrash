@@ -56,7 +56,7 @@ def exampleRow(tableName: str, userId: str = userA, updatedAt: dt.datetime = sta
         # Ambrosia's (apps/diet/docs/plan.md 4e)
         "foods": {"source": "openFoodFacts", "barcode": "3017620422003", "usdaId": None, "name": "Nutella",
                   "brand": "Ferrero", "unit": "g", "kcal": 539.0, "proteinG": 6.3, "fatG": 30.9, "carbsG": 57.5,
-                  "servingG": 15.0, "packG": 400.0},
+                  "servingG": 15.0, "packG": 400.0, "fineliId": None},
         "foodLogs": {"date": dt.date(2026, 10, 26), "meal": "breakfast", "loggedAt": updatedAt,
                      "foodId": str(uuid.UUID(int=77)), "portion": "servings", "portionCount": 2.0, "grams": 30.0,
                      "name": "Nutella", "brand": "Ferrero", "unit": "g", "kcal": 539.0, "proteinG": 6.3, "fatG": 30.9,

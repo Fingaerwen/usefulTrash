@@ -224,15 +224,16 @@ class AmbrosiaBase:
         return Found(item.food, item.food.title, f"{_valuesText(item.food)} · {times}")
 
     async def search(self, words: str) -> None:
-        """Your foods and the generic foods at once (offline). Then, on the phone, packaged foods (AM5.2)."""
+        """Your foods and the generic foods from Fineli at once (offline, AM13.3), each with its Finnish name. Then,
+        on the phone, packaged foods (AM5.2)."""
         words = words.strip()
         if not words:
             self.model.results = None
             return
         yours = tuple(self._found(item) for item in searchYourFoods(self.state.yourFoods(), words))
-        known = {found.food.usdaId for found in yours if found.food and found.food.usdaId}
-        generic = tuple(Found(food, food.name, f"{_valuesText(food)} · USDA")
-                        for food in self.genericFoods.search(words) if food.usdaId not in known)
+        known = {found.food.fineliId for found in yours if found.food and found.food.fineliId}
+        generic = tuple(Found(food, food.name, f"{_valuesText(food)} · {self.genericFoods.finnishName(food.fineliId)}")
+                        for food in self.genericFoods.search(words) if food.fineliId not in known)
         phone = self.mode == "phone"
         self.model.results = SearchResults(words, yours, generic, (), "Searching…" if phone else "")
         if not phone:

@@ -3,11 +3,11 @@
     ←  Add to Lunch                 Add: Scan · Search · Recent (the PC view: search and a typed barcode)
     ┌ Protein shake  30 g of your powder · 24 g protein · 120 kcal   + ┐   premade (AM12.3), screens/shake.py
     [ Search foods: chicken breast ]
-    YOUR FOODS        Chicken, breast, boneless…   112 kcal · … · eaten 12 times   +
-    GENERIC (USDA, OFFLINE)                        Chicken, breast, meat and skin, raw …
-    PACKAGED (OPEN FOOD FACTS)                     Chicken Breast Fillets · Tesco …  (phone only)
+    YOUR FOODS        Chicken breast strips…       112 kcal · … · eaten 12 times   +
+    GENERIC (FINELI, OFFLINE)                      Chicken breast with skin … · Broileri, rintaleike, nahkoineen
+    PACKAGED (OPEN FOOD FACTS)                     Kanafilee · Pouttu …  (phone only)
 
-    ←  Chicken, breast, boneless, skinless, raw    How much: Grams · Servings · Part of the pack
+    ←  Chicken breast strips without skin          How much: Grams · Servings · Part of the pack
     [ 200 ]  100 g  150 g  200 g  250 g            THIS ADDS 224 kcal · P 45 g · F 4 g · C 0 g
     Breakfast  Lunch  Dinner  Snacks               [ + Add to Lunch ]   (something logged: [ Save ] [ Delete ])
 
@@ -120,7 +120,7 @@ def SearchPart(app, model):
     parts: list[ft.Control] = [ft.Row([searchField, softButton("Search", search, icon=ft.Icons.SEARCH)], spacing=8)]
     if results is None:
         return ft.Column(parts, spacing=12)
-    sections = [("Your foods", results.yours), ("Generic (USDA, offline)", results.generic)]
+    sections = [("Your foods", results.yours), ("Generic (Fineli, offline)", results.generic)]
     if app.mode == "phone":
         sections.append(("Packaged (Open Food Facts)", results.packaged))
     for title, found in sections:

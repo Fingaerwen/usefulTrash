@@ -328,7 +328,7 @@ def testTalonsWorkoutsComeDownAndAddTheirWaterButNeverGoUp(phone, cloud):
 
 def testAPhoneOnAmbrosia01GetsTalonsWorkoutsAfterTheUpdate(phone, cloud, tmp_path):
     """Step 4 adds the copy of Talon's workouts to a phone database from 0.1 (schema 3), keeping what's there, and
-    the next sync brings every workout, since that table has never been fetched."""
+    the next sync brings every workout, since that table has never been fetched. Step 5 runs after it."""
     import sqlite3
 
     from ambrosiaStandIn import workoutInCloud
@@ -345,6 +345,7 @@ def testAPhoneOnAmbrosia01GetsTalonsWorkoutsAfterTheUpdate(phone, cloud, tmp_pat
     database = sqlite3.connect(path)
     database.execute('drop table "sessions"')  # as 0.1 left it: three steps, no copy of Talon's workouts
     database.execute("delete from \"syncState\" where \"tableName\" = 'sessions'")
+    database.execute('alter table "foods" drop column "fineliId"')  # and no Fineli number (step 5)
     database.execute("pragma user_version = 3")
     database.commit()
     database.close()
@@ -352,7 +353,39 @@ def testAPhoneOnAmbrosia01GetsTalonsWorkoutsAfterTheUpdate(phone, cloud, tmp_pat
     phone.loop = asyncio.new_event_loop()
     useLoop(phone.loop)
     app = phone.restart()
-    assert runPhoneSteps(path, phoneSteps) == 0  # step 4 ran at the start
+    assert runPhoneSteps(path, phoneSteps) == 0  # steps 4 and 5 ran at the start
     app.syncLoop.stop()
     phone.run(app.syncNow())
     assert app.model.today.waterMl == 1550 and app.state.water[sixthDec] == 250
+
+
+def testAPhoneOnAmbrosia02KeepsItsFoodsAndTakesFinelisNumber(phone, cloud, tmp_path):
+    """Step 5 gives a phone database from 0.2 (schema 4) the Fineli number (AM13.3), keeping the foods it has, a
+    USDA one included, and a Fineli food logged after it syncs with its number."""
+    import sqlite3
+
+    from ambrosia.phoneApp import databaseName
+    from ambrosia.rules.foods import foodRowId
+
+    signedIn(phone)
+    app = phone.app
+    phone.run(app.actions.logFood(sixthDec, "breakfast", oats, "grams", 80))  # a USDA food from before Fineli
+    phone.run(app.syncNow())
+    phone.close()
+    path = str(tmp_path / databaseName)
+    database = sqlite3.connect(path)
+    database.execute('alter table "foods" drop column "fineliId"')  # as 0.2 left it
+    database.execute("pragma user_version = 4")
+    database.commit()
+    database.close()
+    phone.loop = asyncio.new_event_loop()
+    useLoop(phone.loop)
+    app = phone.restart()
+    app.syncLoop.stop()
+    [kept] = [food for food in app.state.foods.values() if food.source == "usda"]
+    assert (kept.name, kept.usdaId, kept.fineliId) == ("Oats, whole grain, rolled", 173904, None)
+    egg = app.genericFoods.search("egg", 1)[0]
+    phone.run(app.actions.logFood(sixthDec, "breakfast", egg, "grams", 120))
+    phone.run(app.syncNow())
+    row = cloud.rows["foods"][foodRowId(userA, fineliId=egg.fineliId)]
+    assert (row["source"], row["fineliId"], row["name"]) == ("fineli", egg.fineliId, "Egg without shell")

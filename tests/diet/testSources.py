@@ -1,4 +1,5 @@
-"""The food sources: USDA's generic foods and their ranking (AM5.3), and Open Food Facts (4d, Phase 0)."""
+"""The food sources: Fineli's generic foods and their ranking (AM5.3, AM13.3), Open Food Facts (4d, Phase 0, AM13.1,
+AM13.2) and S-kaupat (AM13.5)."""
 
 import asyncio
 import json
@@ -16,21 +17,52 @@ generic = GenericFoods()
 
 
 @pytest.mark.parametrize("words, plainFirst", [
-    ("salmon", "Fish, salmon"), ("chicken breast", "Chicken, breast"), ("apple", "Apples,"),
-    ("egg", "Egg"), ("shrimp", "Crustaceans, shrimp"), ("honey", "Honey"), ("mozzarella", "Cheese, mozzarella"),
+    ("salmon", "Salmon fillet"), ("chicken breast", "Chicken breast strips without skin"), ("egg", "Egg without shell"),
+    ("eggs", "Egg without shell"), ("milk", "Milk, 1.5% fat"), ("skim milk", "Milk, 0% fat"),
+    ("rice", "Rice, white"), ("oats", "Oats, rolled"), ("oatmeal", "Oat porridge"), ("yogurt", "Yoghurt, plain"),
+    ("ground beef", "Beef mince"), ("chickpeas", "Chick pea"), ("blueberries", "Blueberry"), ("butter", "Butter"),
+    ("apple", "Apple, average"), ("pasta", "Pasta, spaghetti, macaroni"), ("cottage cheese", "Cottage cheese"),
+    # In Finnish, a word inside a compound counts too ("maitorahka" is a quark), and everyday words are Fineli's
+    ("rahka", "Quark, <0.5% fat"), ("ruisleipä", "Rye bread"), ("kaurapuuro", "Oat porridge"),
+    ("jauheliha", "Pork beef mince"), ("kananmuna", "Egg without shell"), ("muna", "Egg without shell"),
+    ("kanafilee", "Chicken breast strips"), ("raejuusto", "Cottage cheese"), ("karjalanpiirakka", "Karelian pasty"),
+    ("lihapullat", "Meatball"), ("maito", "Milk, 1.5% fat"),
+    # A Finnish compound is the kind of thing its end is: "saunapalvikinkku" is a ham, "lenkkimakkara" a sausage.
+    # Its start isn't: "puuroutuva" rice isn't porridge, "kananmuna" isn't chicken, "porkkana" has no "kana"
+    ("kinkku", "Ham, "), ("makkara", "Sausage, ring bologna"), ("puuro", "Rice porridge"), ("kana", "Chicken"),
+    ("kala", "Fish, "),
 ])
 def testPlainFoodsComeFirst(words, plainFirst):
     assert generic.search(words, 3)[0].name.startswith(plainFirst)
 
 
-def testEveryGenericFoodHasItsUsdaNumberAndOneCopy():
+def testEveryGenericFoodHasItsFineliNumberAndOneCopy():
+    """AM13.3: Fineli's foods with their English names (each once), their numbers and their Finnish names. Baby
+    foods and foods THL archived are left out."""
     generic.search("rice")
-    names = [food.name.lower() for _, _, _, food in generic.foods]
-    assert len(names) == len(set(names)) and len(names) > 7000
-    assert all(food.usdaId and food.source == "usda" for _, _, _, food in generic.foods)
-    assert not any(food.name.startswith("Babyfood") for _, _, _, food in generic.foods)
+    names = [entry.food.name.lower() for entry in generic.foods]
+    assert len(names) == len(set(names)) and len(names) > 4000
+    assert all(entry.food.fineliId and entry.food.source == "fineli" and entry.nameFi for entry in generic.foods)
+    assert not any("babyfood" in name or "infant formula" in name or "(arc)" in name for name in names)
     first = generic.search("salmon", 1)[0]
-    assert generic.byUsdaId(first.usdaId) == first
+    assert generic.byFineliId(first.fineliId) == first and generic.finnishName(first.fineliId) == "Lohifilee"
+    assert generic.byFineliId(999_999_999) is None and generic.finnishName(None) == ""
+
+
+def testFineliNamesRead():
+    """Fineli writes names in capitals: they read in sentence case, with brands and products, proper adjectives and
+    abbreviations as they're written."""
+    names = {entry.food.name for entry in generic.foods}
+    for name in ("Rye bread, Reissumies, Oululainen, Fazer", "Hamburger, cheese burger, McDonald's",
+                 "Cheese, Finnish oven cheese, 17-23% fat", "Milk, 1.5% fat, 1 µg added vitamin D",
+                 "Karelian pasty, rice filling"):
+        assert name in names
+    assert generic.finnishName(generic.search("milk", 1)[0].fineliId) == "Maito, kevytmaito, D-vitamiinia 1 µg"
+
+
+def testWordsThatDontMatch():
+    assert generic.search("xyzzy") == [] and generic.search("  ,. ") == []
+    assert generic.search("leipä", 30) and all(food.source == "fineli" for food in generic.search("leipä", 30))
 
 
 class FakeNet:

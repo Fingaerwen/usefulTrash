@@ -11,14 +11,14 @@ from usefulShared.tables import Column, Table, backups, bodyWeight, exerciseLogs
 
 # The last cloud upgrade (cloud/NNN_*.sql) this app is built for. Before each sync the app reads cloudInfo and
 # syncs only if minAppSchema <= appSchema <= schemaVersion (plan 14b, UP1.1).
-appSchema = 4
+appSchema = 5
 
 # A food you've used: your copy, so Recent works offline and a label typed once is found again (4d). Its ID
-# comes from its barcode or its USDA number, so the phone and the PC view saving it make one row.
+# comes from its barcode, its Fineli number or its USDA number, so the phone and the PC view saving it make one row.
 foods = table(
     "foods",
-    Column("source", "text"),  # openFoodFacts, sKaupat (from upgrade 005), usda or label
-    Column("barcode", "text", required=False),  # digits. Empty for a USDA food or a label typed without one
+    Column("source", "text"),  # openFoodFacts, sKaupat, fineli (both from upgrade 005), usda or label
+    Column("barcode", "text", required=False),  # digits. Empty for a Fineli or USDA food or a label typed without
     Column("usdaId", "integer", required=False),  # FoodData Central's number, for a USDA food
     Column("name", "text"),
     Column("brand", "text", required=False),
@@ -29,6 +29,7 @@ foods = table(
     Column("carbsG", "numeric(5,2)"),
     Column("servingG", "numeric(6,1)", required=False),
     Column("packG", "numeric(6,1)", required=False),
+    Column("fineliId", "integer", required=False),  # Fineli's number, for a Fineli food (upgrade 005, AM13.3)
 )
 
 # Something you ate, with copies of the food's name and values at the time, so a later edit to the food never

@@ -79,4 +79,6 @@ phoneSteps: tuple[tuple[str, ...], ...] = (
         """alter table "dailySteps" add column "totalKcal" integer""",
         """alter table "dailySteps" add column "healthReadAt" text""",
     ),
+    # Step 5 (cloud 005): nothing Talon keeps. Ambrosia's foods take Fineli's and S-kaupat's foods (its AM13.3, AM13.5).
+    (),
 )

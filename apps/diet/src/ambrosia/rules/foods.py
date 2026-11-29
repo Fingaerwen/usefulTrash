@@ -19,7 +19,8 @@ from usefulShared.tables import idNamespace
 meals = ("breakfast", "lunch", "dinner", "snacks")  # AM2.5, in the day's order
 mealNames = {"breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "snacks": "Snacks"}
 portions = ("grams", "servings", "pack")  # AM2.4: grams, servings, or part of the pack
-sources = ("openFoodFacts", "sKaupat", "usda", "label")  # sKaupat needs cloud upgrade 005 (AM13.5)
+# fineli and sKaupat from cloud upgrade 005 (AM13.3, AM13.5). usda only for foods saved before Fineli replaced it.
+sources = ("openFoodFacts", "sKaupat", "fineli", "usda", "label")
 maxGrams = 10_000.0  # one entry. More is a typing mistake
 
 
@@ -58,7 +59,7 @@ class Food:
     """A food with its values per 100 g (100 ml when unit is "ml", 1 ml counts as 1 g, 4e)."""
 
     foodId: str
-    source: str  # openFoodFacts, sKaupat, usda or label
+    source: str  # openFoodFacts, sKaupat, fineli, usda or label
     name: str
     per100: Values
     brand: str = ""
@@ -67,6 +68,7 @@ class Food:
     unit: str = "g"
     servingG: float | None = None
     packG: float | None = None
+    fineliId: int | None = None  # Fineli's number, for a Fineli food (AM13.3)
 
     @property
     def title(self) -> str:
@@ -77,15 +79,17 @@ class Food:
 def foodFromRow(row: Mapping[str, Any]) -> Food:
     return Food(row["id"], row["source"], row["name"], Values(row["kcal"], row["proteinG"], row["fatG"], row["carbsG"]),
                 row.get("brand") or "", row.get("barcode") or "", row.get("usdaId"), row.get("unit") or "g",
-                row.get("servingG"), row.get("packG"))
+                row.get("servingG"), row.get("packG"), row.get("fineliId"))
 
 
-def foodRowId(userId: str, barcode: str = "", usdaId: int | None = None) -> str | None:
+def foodRowId(userId: str, barcode: str = "", usdaId: int | None = None, fineliId: int | None = None) -> str | None:
     """A food's row ID, worked out from what it is, so the phone and the PC view saving the same food make one
-    row, never two (4e): from its barcode, or from its USDA number. None for a label typed without a barcode,
-    which gets a random ID."""
+    row, never two (4e): from its barcode, its Fineli number (AM13.3) or its USDA number. None for a label typed
+    without a barcode, which gets a random ID."""
     if barcode:
         key = f"foods/{uuid.UUID(userId)}/barcode/{barcode}"
+    elif fineliId is not None:
+        key = f"foods/{uuid.UUID(userId)}/fineli/{fineliId}"
     elif usdaId is not None:
         key = f"foods/{uuid.UUID(userId)}/usda/{usdaId}"
     else:
@@ -94,7 +98,7 @@ def foodRowId(userId: str, barcode: str = "", usdaId: int | None = None) -> str 
 
 
 def checkValues(values: Values) -> None:
-    """Values per 100 g must be possible: kcal 0 to 950 (pure fat is about 900, USDA's lard 902), each macro 0 to
+    """Values per 100 g must be possible: kcal 0 to 950 (pure fat is about 900, USDA's lard was 902), each macro 0 to
     100 g, and the macros together at most 100 g (a little more is label rounding). The cloud keeps the same
     limits (cloud/003)."""
     if not 0 <= values.kcal <= 950:
