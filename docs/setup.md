@@ -217,7 +217,7 @@ backup exists (the PC view's Back up now, skipped on 2026-10-28 because of a bug
 the privacy page's Health Connect section. 5, the GitHub releases, is held at your request until after your next
 Ambrosia changes. Until then the phone keeps Talon 0.5-alpha and Ambrosia 0.1-alpha, which sync fine with the new
 cloud (plan UP1.1). Check 1 (nothing waiting) before the phone updates. The next Ambrosia release needs a new version,
-since `ambrosia-v0.2-alpha` is taken.
+since `ambrosia-v0.2-alpha` is taken: it's 0.3-alpha, in section 10.
 
 Your changes from 2026-11-28, released together (plan HC1.4):
 - **Ambrosia 0.2-alpha** (`apps/diet/docs/plan.md` AM12): the day strip, opened entries, the protein shake, the water
@@ -266,3 +266,51 @@ come, and a day OHealth hadn't handed over yet came through once OHealth was ope
    Ambrosia's water that day shows `1,300 ml from your Talon workout`.
 9. **The water editor:** scroll down to the water card and tap ✎: the field opens in the card's own row, above
    the keyboard, and it sets only what you added.
+
+## 10. Ambrosia 0.3-alpha with cloud upgrade 005, in order, and its check on your phone
+**Built on 2026-11-29, waiting for your yes.** Your shops sprint (`apps/diet/docs/plan.md` AM13, section 4l):
+- **Your shops:** the phone's packaged-food search in Finnish and English, products sold in Finland first, with
+  Pirkka, K-Menu, Rainbow, Kotimaista and X-tra on top (AM13.1).
+- **Weighed packs** (meat, chicken, fish with the weight in the barcode) looked up in Open Food Facts on the phone
+  (AM13.2).
+- **S-kaupat** asked on the phone for a scanned barcode Open Food Facts doesn't have, or has with values missing
+  (AM13.5).
+- **Fineli's foods** in place of USDA's, searched in English and Finnish. Foods you saved from USDA stay (AM13.3,
+  AM13.6).
+
+Tested on the PC: 985 tests, cloud upgrade 005 in a local copy of the cloud, and the changed screens drawn in a
+browser. 005 has to go in before the release: Ambrosia 0.3 is built for schema 5, and S-kaupat's and Fineli's foods
+need it. Talon 0.6-alpha's GitHub release, held since section 9, can go out the same day with the APK it already has.
+
+**Release day, at max effort (your rule), in order (plan 14c):**
+1. **Both apps have synced:** open Talon and Ambrosia on the phone, and neither shows `N waiting` beside the date.
+2. **A fresh backup exists:** both apps backed up on 2026-11-28, so a release within a few days of that is covered.
+   Later than that, say so and we look first, since Back up now in the PC view has a bug (plan BK1.2).
+3. **Cloud upgrade 005:** Supabase → SQL Editor → New query → paste the whole of
+   `cloud/005_fineliAndSKaupatFoods.sql` (on GitHub: "Copy raw file") → Run. The last line says `upgrade 005 done`.
+   It lets your foods come from Fineli and S-kaupat, adds an empty column for Fineli's number and raises the schema
+   number. It changes no food you have.
+4. I run `python3 tools/buildRelease.py ambrosia --cloudReady` (section 5): the checks, the signed APK, the tag
+   `ambrosia-v0.3-alpha`, and the site with Ambrosia's new PC view, the privacy page saying the phone asks S-kaupat
+   and the about page's food data credits. Talon's PC view stays as it is.
+5. You create the release on GitHub from the link it prints: `Ambrosia 0.3-alpha`, not a pre-release, with
+   `Ambrosia-0.3-alpha.apk`. If you want Talon 0.6 out too: `Talon 0.6-alpha` from the tag `gym-v0.6-alpha`, with
+   `apps/gym/build/release/Talon-0.6-alpha.apk` (its checks are section 9's). Obtainium picks each up as an update.
+
+**Then on the phone** (anything that looks wrong: ⋮ → Problems → **Copy**, and paste it to me):
+1. **The update:** ⋮ → Problems says `Ambrosia 0.3-alpha · schema 5`, with the same data and still signed in.
+2. **Finnish search:** + on a meal → Search → `rahka`. Generic (Fineli, offline) starts with `Quark, <0.5% fat`
+   with its Finnish name `Rahka, maitorahka, …` beside the values. Packaged (Open Food Facts) has products sold in
+   Finland first, your shops' own brands on top.
+3. **Fineli in English:** search `chicken breast` and add `Chicken breast strips without skin`. After a sync it's in
+   the PC view's Today too.
+4. **A weighed pack:** scan meat or chicken with its weight in the barcode (Pouttu, Atria, Kotimaista). If Open Food
+   Facts has any pack of it, How much opens with **Whole pack** and your pack's weight. If not, you type it from the
+   label once, as before.
+5. **S-kaupat:** scan something Open Food Facts lacks values for, like Kotimaista kaurahiutale 1 kg or Ingman Pehmeä
+   Mieto maitorahka 500 g. It goes straight to How much with all four values, and the add screen's last line credits
+   S-kaupat. If it opens the label screen instead, look in ⋮ → Problems.
+6. **Your foods from before:** something you logged from USDA is still in Recent and logs again.
+7. **The PC view:** its search finds Fineli's foods too (no packaged foods there, as before), and its credit line
+   names Fineli.
+
