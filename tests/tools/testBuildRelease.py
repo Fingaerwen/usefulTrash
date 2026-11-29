@@ -23,6 +23,15 @@ def testVersionCodesOfEarlierReleasesFromTheirTags():
     assert buildRelease.releasedBuildNumbers(tags, "ambrosia-v") == [100]
 
 
+def testATagAlreadyOnThisCommitIsPickedUpFromThere():
+    """RL5.1: GitHub makes the tag when you publish the release first, and a run can stop after tagging. Either way
+    the tag is on the commit being released, so the script carries on. On another commit, the version is old."""
+    tags = ["gym-v0.6-alpha", "gym-v0.7-alpha"]
+    assert buildRelease.tagState("gym-v0.7.1-alpha", tags, None, "abc") == "new"
+    assert buildRelease.tagState("gym-v0.7-alpha", tags, "abc", "abc") == "alreadyHere"
+    assert buildRelease.tagState("gym-v0.7-alpha", tags, "def", "abc") == "elsewhere"
+
+
 def testTheTagSaysWhichApp():
     """Talon keeps Gym Tracker's gym-v tags (AM1.4). Ambrosia's are its own (4h)."""
     assert (talon.tagPrefix, talon.title, talon.folder.name) == ("gym-v", "Talon", "gym")

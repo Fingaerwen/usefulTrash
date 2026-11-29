@@ -2,7 +2,9 @@
 12b, RL3, apps/diet/docs/plan.md 4c, 4h):
 
 1. Checks: on main, nothing uncommitted, everything pushed, all tests pass, each version is new (no tag for it yet,
-   versionCode above the app's last release), and the package guard (CS1.1).
+   or only one on this very commit, and the versionCode above the app's last release), and the package guard
+   (CS1.1). A tag already on this commit is picked up from there, so a run that stopped after tagging, or one after
+   GitHub made the tag, goes on to the site (RL5.1).
 2. Writes the public config from .env into each app (tools/makePublicConfig.py).
 3. Builds each signed APK and PC view. The signing values come from the private signing folder
    (tools/makeSigningKey.py) and reach the build through its environment only: never typed, never on a
@@ -106,6 +108,15 @@ def releasedBuildNumbers(tags: list[str], tagPrefix: str) -> list[int]:
     return [code for code in codes if code is not None]
 
 
+def tagState(tag: str, existingTags: list[str], tagCommit: str | None, head: str) -> str:
+    """Where this release's tag stands (RL5.1): new, alreadyHere when it's on the commit being released (GitHub makes
+    it when you publish the release before the script has tagged, or an earlier run tagged and stopped before the
+    site), or elsewhere when it's on another commit, so the version has to be raised first."""
+    if tag not in existingTags:
+        return "new"
+    return "alreadyHere" if tagCommit == head else "elsewhere"
+
+
 def readSigningValues() -> dict[str, str]:
     """The FLET_ANDROID_SIGNING_* values, from the private signing folder."""
     if not signingEnvPath.exists():
@@ -149,20 +160,28 @@ def step(text: str) -> None:
     print(f"\n▶ {text}")
 
 
-def checksBefore(releases: list[tuple[App, str, int]]) -> None:
+def checksBefore(releases: list[tuple[App, str, int]]) -> set[str]:
+    """Every check before building. Returns the tags that are already on this commit, which step 5 leaves as they
+    are (RL5.1)."""
     step("1. Checks before building")
     if git("rev-parse", "--abbrev-ref", "HEAD") != "main":
         raise ReleaseStopped("Releases are built from main.")
     if git("status", "--porcelain"):
         raise ReleaseStopped("There are uncommitted changes.")
-    git("fetch", "--quiet", "origin")
-    if git("rev-parse", "HEAD") != git("rev-parse", "origin/main"):
+    git("fetch", "--quiet", "--tags", "origin")  # with the tags, so one GitHub made is seen too
+    head = git("rev-parse", "HEAD")
+    if head != git("rev-parse", "origin/main"):
         raise ReleaseStopped("main isn't the same as on GitHub: push (or pull) first.")
+    alreadyTagged = set()
     for app, tag, buildNumber in releases:
         tags = git("tag", "--list", f"{app.tagPrefix}*").split()
-        if tag in tags:
-            raise ReleaseStopped(f"{tag} already exists: raise {app.title}'s version first.")
-        if any(number >= buildNumber for number in releasedBuildNumbers(tags, app.tagPrefix)):
+        state = tagState(tag, tags, git("rev-list", "-n", "1", tag) if tag in tags else None, head)
+        if state == "elsewhere":
+            raise ReleaseStopped(f"{tag} already exists on another commit: raise {app.title}'s version first.")
+        if state == "alreadyHere":
+            alreadyTagged.add(tag)
+        earlier = [other for other in tags if other != tag]
+        if any(number >= buildNumber for number in releasedBuildNumbers(earlier, app.tagPrefix)):
             raise ReleaseStopped(f"{app.title}'s versionCode must be above every earlier release's.")
         problems = packageGuard.checkBeforeBuild(app.folder)
         if problems:
@@ -171,6 +190,9 @@ def checksBefore(releases: list[tuple[App, str, int]]) -> None:
     if run([str(python), "-m", "pytest", "-q", "-p", "no:cacheprovider"], capture_output=True).returncode != 0:
         raise ReleaseStopped("A test failed: run the tests to see which.")
     print("  ✓ main, pushed, tests pass, versions are new, package guard")
+    for tag in sorted(alreadyTagged):
+        print(f"  {tag} is already on this commit, so it's picked up from there")
+    return alreadyTagged
 
 
 def build(app: App, signing: dict[str, str]) -> Path:
@@ -288,7 +310,7 @@ def main() -> int:
         for app in chosen:
             version, buildNumber = versionInfo(app)
             releases.append((app, f"{app.tagPrefix}{version}", buildNumber))
-        checksBefore(releases)
+        alreadyTagged = checksBefore(releases)
         signing = readSigningValues()
         releaseApks = {}
         for app, _, _ in releases:
@@ -305,6 +327,9 @@ def main() -> int:
 
         step("5. Tagging and publishing")
         for app, tag, _ in releases:
+            if tag in alreadyTagged:
+                print(f"  ✓ {tag} was already tagged")
+                continue
             git("tag", "-a", tag, "-m", f"{app.title} {versionInfo(app)[0]}")
             git("push", "origin", tag)
             print(f"  ✓ tagged {tag}")
@@ -323,6 +348,8 @@ def main() -> int:
     step("6. The rest is yours")
     for app, tag, _ in releases:
         version = versionInfo(app)[0]
+        if tag in alreadyTagged:
+            print(f"  {app.title}: if its GitHub release is out already, there's nothing more to do for it.")
         print(f"  {app.title}: open https://github.com/Fingaerwen/usefulTrash/releases/new?tag={tag}")
         print(f"    Title: {app.title} {version}. Leave \"Set as a pre-release\" OFF (Obtainium skips pre-releases).")
         print(f"    Drag in {releaseApks[app.key].relative_to(repoRoot)} and publish. Obtainium then updates the phone.")

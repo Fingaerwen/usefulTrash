@@ -89,7 +89,9 @@ in the cloud the same day.
 1. Once the release's cloud upgrade is done (if it has one), I run `python3 tools/buildRelease.py talon` (or
    `ambrosia`, or `talon ambrosia` for both at once) with `--cloudReady`: every check, the signed APKs, the tags,
    and the site published to GitHub Pages: the start page at `https://fingaerwen.github.io/usefulTrash/` with both
-   PC views, `talon/` and `ambrosia/`. An app that isn't in the release keeps the PC view it has there.
+   PC views, `talon/` and `ambrosia/`. An app that isn't in the release keeps the PC view it has there. If the
+   tag is already there on the same commit (you published the GitHub release first, or a run stopped before the
+   site), the script picks it up and carries on (RL5.1).
 2. You create each release on GitHub from the link it prints: title `Talon <version>` or `Ambrosia <version>`,
    like `Talon 0.4-alpha`, **not** a pre-release (Obtainium skips those), and drag in the APK it names.
 3. On the phone, Obtainium offers it as an update (Talon). Ambrosia's first gets its entry then (section 6b, step 2).
