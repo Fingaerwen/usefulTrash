@@ -116,6 +116,7 @@ def testAddingAFoodThroughTheScreens(loop):
     root = drawn(app)
     assert app.model.screen == "main" and "Nutella · Ferrero" in visibleTexts(root)
     assert "EATEN" in visibleTexts(root) and "81 kcal" in visibleTexts(root)  # 15 g of Nutella, no targets yet
+    assert "81 kcal · 1 g protein" in visibleTexts(root)  # the meal's own kcal and protein (AM14.1)
 
 
 def testWholePackFillsInAWeighedPacksWeight(loop):

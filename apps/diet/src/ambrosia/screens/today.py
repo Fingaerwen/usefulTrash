@@ -8,7 +8,7 @@
     │ ████████████░░░░░░░░░░░░                     │
     │ PROTEIN 101/160 g  FAT 45/90 g  CARBS 199/440 │
     └───────────────────────────────────────────────┘
-    ┌ Breakfast  600 kcal                       +  ┐
+    ┌ Breakfast  600 kcal · 38 g protein        +  ┐   each meal's protein too (AM14.1)
     │ Oats, whole grain, rolled        80 g  303 kcal│
     └───────────────────────────────────────────────┘
     … Lunch, Dinner, Snacks …
@@ -163,12 +163,15 @@ def Summary(day: DayView, isToday: bool = False):
 
 @ft.component
 def MealCard(app, day: DayView, meal: str):
+    """A meal with its kcal and protein (AM14.1: your plan spreads the day's protein over about four meals of 40 g,
+    so each meal's shows as you eat), its entries, and + to add to it."""
     entries = day.meals.get(meal, ())
-    kcal = total(entry.values for entry in entries).kcal
+    values = total(entry.values for entry in entries)
     name = mealNames[meal]
     plus = (iconButton(ft.Icons.ADD, f"Add to {name}", lambda e: app.openAdd(meal, day.date)) if day.editable
             else ft.Container(visible=False))
-    top = listRow(ft.Row([heading(name), quiet(kcalText(kcal)) if entries else faint("nothing yet"),
+    sums = quiet(f"{kcalText(values.kcal)} · {values.proteinG:.0f} g protein")
+    top = listRow(ft.Row([heading(name), sums if entries else faint("nothing yet"),
                           ft.Container(expand=True), plus], spacing=10),
                   padding=ft.Padding.only(left=16, right=4, top=4, bottom=4))
     return listCard([top, *[LogRow(app, entry, day.editable) for entry in entries]])
