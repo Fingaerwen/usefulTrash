@@ -12,7 +12,7 @@ from gym.model import AppModel, LogFacts, SyncFacts, problemsReport
 from gym.planImporter import answerQuestions, askSwitch, finishImport, startImport, switchBack
 from usefulShared.training.planFile import dropSuffix
 from gym.rules.stats import summaryBanner, weighInBanner
-from gym.rules.today import ExerciseLine, SetDone, TodayView
+from gym.rules.today import ExerciseLine, SetDone, TodayView, restAlertText, restOverText
 from gym.state import GymState, PlanEntry
 from gym.tables import appSchema
 from usefulShared.backup.backupJob import lastBackupText
@@ -164,10 +164,14 @@ class AppBase:
                 or (view is not None and shown.date != view.date)
                 or not any(other.status == "todo" for other in shown.exercises)):
             return
-        await self.startRest(line.exercise.restSec, line.exercise.name)
+        await self.startRest(line, shown)
 
-    async def startRest(self, seconds: int, name: str) -> None:
-        self.model.restSeconds, self.model.restName = seconds, name
+    async def startRest(self, line: ExerciseLine, view: TodayView | None = None) -> None:
+        """Starts the exercise's rest (restSec). Its alert names the set coming after it with its reps (RT1.3),
+        from the day as shown: today, or the strip's day passed as view. +30 s keeps those words."""
+        seconds, shown = line.exercise.restSec or 0, self.model.today if view is None else view
+        self.model.restSeconds, self.model.restName = seconds, line.exercise.name
+        self.model.restNext = restAlertText(shown, line) if shown is not None else restOverText
         self.model.restUntil = self.clock() + dt.timedelta(seconds=seconds)
         await self.restAlert(seconds)
 

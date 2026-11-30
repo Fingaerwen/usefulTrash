@@ -19,8 +19,8 @@ from gym.rules.stats import kgText, unit, workoutVolumeKg
 from gym.rules.week import weeklyTarget, workoutsInWeek
 
 __all__ = ["ExerciseLine", "ImportedPlan", "LoggedExercise", "SetDone", "TodayView", "clockText", "dayWords",
-           "deloadText", "headerParts", "headerText", "kilogramsUnit", "restLeft", "setsLeftText", "targetText",
-           "todayView", "workoutProgress"]
+           "deloadText", "headerParts", "headerText", "kilogramsUnit", "nextSet", "restAlertText", "restLeft",
+           "restOverText", "setsLeftText", "targetText", "todayView", "workoutProgress"]
 
 upcomingDays = 7  # a deload starting within this many days shows on Today
 
@@ -289,6 +289,30 @@ def restLeft(until: dt.datetime, now: dt.datetime) -> int:
     """The rest timer's whole seconds left, rounded up, never below 0 (RT1.1)."""
     left = (until - now).total_seconds()
     return max(0, int(left) + (1 if left > int(left) else 0))
+
+
+restOverText = "Time for your next set."  # the rest alert's words when the next set has no reps to name (RT1.3)
+
+
+def nextSet(view: TodayView, after: ExerciseLine) -> ExerciseLine | None:
+    """The exercise whose set comes after a rest (RT1.3): the one rested after while it's still to do, else the
+    next one still to do in the day's order, from the top again after the last. None when nothing is left."""
+    lines = view.exercises
+    ids = [line.exercise.exerciseId for line in lines]
+    start = ids.index(after.exercise.exerciseId) if after.exercise.exerciseId in ids else 0
+    return next((line for line in lines[start:] + lines[:start] if line.status == "todo"), None)
+
+
+def restAlertText(view: TodayView, after: ExerciseLine) -> str:
+    """What the phone's alert says when the rest is over (RT1.3): "Time for your next set: Bench Press, 8 reps.",
+    a drop set with its drop (", drop 15"). An exercise timed in minutes, or one without a rep target, keeps the
+    plain words."""
+    line = nextSet(view, after)
+    if line is None or line.targetMinutes is not None or line.targetReps is None:
+        return restOverText
+    reps = f"{line.targetReps} rep{'' if line.targetReps == 1 else 's'}"
+    drop = f", drop {line.dropReps}" if line.dropReps is not None else ""
+    return f"Time for your next set: {line.exercise.name}, {reps}{drop}."
 
 
 def clockText(seconds: int) -> str:

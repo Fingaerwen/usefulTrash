@@ -202,7 +202,7 @@ def ExerciseRow(app, line: ExerciseLine, view=None, rests=None):
         await app.declineSuggestion(line, not line.declined)
 
     async def rest(e):
-        await app.startRest(exercise.restSec, exercise.name)
+        await app.startRest(line, view)
 
     faded = ft.Colors.ON_SURFACE_VARIANT if done or skipped else None
     name = ft.Container(ft.Text(exercise.name, size=17, weight=ft.FontWeight.W_600, max_lines=2,

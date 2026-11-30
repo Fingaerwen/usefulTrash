@@ -411,12 +411,13 @@ def testTheRestTimer(phone, cloud):
     press(find(phone.screen(), "Bench Press: set 1 of 4 done", "IconButton"))  # a set ticked: its rest (TK1.1)
     assert (app.model.restUntil, app.model.restSeconds, app.model.restName) == (
         phone.clock() + dt.timedelta(seconds=120), 120, "Bench Press")
-    assert notifier.rests == [(120, "Rest over", "Time for your next set.")]
+    assert notifier.rests == [(120, "Rest over", "Time for your next set: Bench Press, 8 reps.")]  # RT1.3
     phone.clock.advance(seconds=47)
     timer = draw(RestTimer, app, app.model)
     assert "Rest · Bench Press" in visibleTexts(timer) and "1:13" in visibleTexts(timer)
     press(byTooltip(timer, "Add 30 seconds"))
-    assert app.model.restUntil == phone.clock() + dt.timedelta(seconds=103) and notifier.rests[-1][0] == 103
+    assert app.model.restUntil == phone.clock() + dt.timedelta(seconds=103)
+    assert notifier.rests[-1] == (103, "Rest over", "Time for your next set: Bench Press, 8 reps.")
     phone.clock.advance(seconds=103)
     redraw(timer)
     assert "Rest over" in visibleTexts(timer) and "Go" in visibleTexts(timer)
@@ -426,11 +427,13 @@ def testTheRestTimer(phone, cloud):
     lateral = app.model.today.exercises[1]
     press(byTooltip(draw(ExerciseRow, app, lateral), "Lateral Raise: start the rest timer"))  # between sets
     assert (app.model.restSeconds, app.model.restName) == (60, "Lateral Raise")
+    assert notifier.rests[-1] == (60, "Rest over", "Time for your next set: Lateral Raise, 12 reps.")
     phone.run(app.stopRest())
     press(find(phone.screen(), "Take back", "PopupMenuItem"))
     assert app.model.restUntil is None  # taking one back is no rest
     checkEverything(phone)  # bench, lateral raise, dips, then the walk: nothing's left after it to rest for
     assert app.model.restName == "Dips" and app.model.today.exercises[-1].status == "done"
+    assert notifier.rests[-1] == (90, "Rest over", "Time for your next set.")  # the walk is timed in minutes
 
 
 def testStepsEditing(phone, cloud):
@@ -486,7 +489,7 @@ def testTheDayStripShowsAndEditsTheWeeksOtherDays(phone, cloud):
     assert app.state.logs[monday + dt.timedelta(days=2)]["deadlift"].sets[0].reps == 5
     assert app.model.today.exercises[0].setsDone == 0  # Monday's untouched
     assert (app.model.restUntil, app.model.restName) == (phone.clock() + dt.timedelta(seconds=180), "Deadlift")
-    assert phone.services.notifier.rests[-1][0] == 180  # the phone's alert too
+    assert phone.services.notifier.rests[-1] == (180, "Rest over", "Time for your next set: Deadlift, 5 reps.")
     phone.run(app.stopRest())
 
     gesture = next(control for control in walk(phone.screen()) if type(control).__name__ == "GestureDetector")

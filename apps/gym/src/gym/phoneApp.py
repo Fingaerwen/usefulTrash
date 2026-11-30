@@ -15,6 +15,7 @@ from typing import Any, Protocol
 from gym.appBase import AppBase
 from gym.model import SyncFacts
 from gym.rules.health import changedDays, readHealthDays, readWindow
+from gym.rules.today import restOverText
 from gym.phoneSteps import phoneSteps
 from usefulShared.signIn.signInFlow import signInWithGoogle
 from gym.tables import appSchema, appTables
@@ -142,12 +143,13 @@ class PhoneApp(AppBase):
 
     async def restAlert(self, seconds: int | None) -> None:
         """The rest timer's alert (RT1.1): a notification when the rest is over, even with the screen off, in
-        its own "Rest timer" channel. None cancels it (and takes away one that's showing)."""
+        its own "Rest timer" channel, naming the next set with its reps (RT1.3). None cancels it (and takes away
+        one that's showing)."""
         try:
             if seconds is None:
                 await self.services.notifier.cancelRest()
             else:
-                await self.services.notifier.scheduleRest(seconds, "Rest over", "Time for your next set.")
+                await self.services.notifier.scheduleRest(seconds, "Rest over", self.model.restNext or restOverText)
         except Exception as problem:  # the timer on screen works the same without it
             self.log.problem("reminders", "The rest timer's alert couldn't be set.", type(problem).__name__)
 

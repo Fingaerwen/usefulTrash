@@ -60,6 +60,7 @@ class AppModel:
     restUntil: dt.datetime | None = None  # the rest timer (RT1.1): when the rest is over, None when none runs
     restSeconds: int = 0  # how long that rest is in all, for its bar
     restName: str = ""  # the exercise it's for
+    restNext: str = ""  # what the phone's alert says when it's over: the next set with its reps (RT1.3)
     banners: tuple[str, ...] = ()  # shown at the top of any tab (18.4a)
     downloaded: int = 0  # first download: "Downloading your data… N rows" (14b)
     problems: tuple[str, ...] = ()  # the Problems page's lines (12d)

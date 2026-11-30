@@ -14,8 +14,8 @@ Both apps are dark only. In either app, ⋮ → Problems shows the version and t
 ### Talon, the gym app (`apps/gym`)
 Used to be called Gym Tracker, and Talos for a while.
 - **Today:** the day's session from my training plan, sets and minutes to tick off, a **day strip** to flick to
-  other days of the week, a **rest timer** that also rings with the app closed, an exercise's how-to on a screen of
-  its own, and steps and calories from Health Connect (OHealth writes them there).
+  other days of the week, a **rest timer** that also rings with the app closed and says the next set's reps, an
+  exercise's how-to on a screen of its own, and steps and calories from Health Connect (OHealth writes them there).
 - **Progress, Charts, Week** (a calendar with steps and calories), **Weight** (weigh-ins, with a Friday 07:00
   reminder). The PC view adds **History, Plans and Backup**.
 - A daily creatine reminder at 08:00.
