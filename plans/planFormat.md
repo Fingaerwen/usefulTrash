@@ -57,18 +57,21 @@ A plan without the new fields works as before, so a plan written for 0.4 still i
   lift logged as plates per side shows its weight as `@ 20 kg/side`. Each tap on an exercise's circle
   logs the next set as targeted, and the user can open it to enter each set's reps and kg, or skip it.
 - **Tapping an exercise's name shows its how-to** on a screen of its own, from the plan's optional `setup`,
-  `howTo` and `form` fields (a plan without them works too: the app then says there's no how-to):
+  `howTo` and `form` fields (a plan without them works too: the app then says there's no how-to). X closes it and
+  puts the user back where they were:
   ```
-  Bench Press   4×8 @ 80 kg              [✓]
-    rest 2:00 · "pause at bottom"   ▾ sets · skip
-    │ Setup: flat bench in a rack, safety pins just below chest height
-    │ How to
-    │ 1. Lie back with your eyes under the bar
-    │ 2. Grip a little wider than your shoulders
-    │ Form
-    │ •  Shoulder blades squeezed together and down
+  ✕  Bench Press
+     pause at bottom
+  Setup
+    Flat bench in a rack, safety pins just below chest height
+  How to
+    1. Lie back with your eyes under the bar
+    2. Grip a little wider than your shoulders
+  Form
+    •  Shoulder blades squeezed together and down
   ```
-  `notes` stays the one short cue that's always visible. `form` is the full list, shown on a tap.
+  `notes` stays the one short cue that's always visible on Today, and shows under the name here too. `form` is the
+  full list, shown on a tap.
 - **Progression is automatic, so a plan gives only the rep range.** Give each exercise a rep range,
   and each weighted one `"weightKg": 1` (see below). Don't write week-by-week weights. The app's rules:
   - One rep target for all sets, starting at `repsMin`.
