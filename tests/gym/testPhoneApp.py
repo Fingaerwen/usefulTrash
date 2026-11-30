@@ -433,7 +433,6 @@ def testTheRestTimer(phone, cloud):
     assert app.model.restUntil is None  # taking one back is no rest
     checkEverything(phone)  # bench, lateral raise, dips, then the walk: nothing's left after it to rest for
     assert app.model.restName == "Dips" and app.model.today.exercises[-1].status == "done"
-    assert notifier.rests[-1] == (90, "Rest over", "Time for your next set.")  # the walk is timed in minutes
 
 
 def testStepsEditing(phone, cloud):

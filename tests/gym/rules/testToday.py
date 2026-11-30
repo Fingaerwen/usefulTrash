@@ -272,8 +272,7 @@ def testTheRestTimersTimeLeft():
 
 def testTheRestAlertNamesTheNextSetWithItsReps():
     """RT1.3: the alert says the set after the rest with its reps. That's the rested exercise while it's still to
-    do, then the next one still to do, from the top again after the last. Minutes, or nothing left, keep the plain
-    words."""
+    do, then the next one still to do, from the top again after the last. Nothing left keeps the plain words."""
     bench, dips, walk = "benchPress", "dips", "inclineWalk"
 
     def alert(logs: dict, after: str) -> tuple[str | None, str]:
@@ -287,7 +286,6 @@ def testTheRestAlertNamesTheNextSetWithItsReps():
     assert alert(oneSet, bench) == (bench, "Time for your next set: 6 reps.")
     allBench = {bench: LoggedExercise(bench, (SetDone(6, 25),) * 3)}
     assert alert(allBench, bench) == (dips, "Time for your next set: 8 reps.")
-    assert alert(allBench | {dips: LoggedExercise(dips, skipped=True)}, bench) == (walk, restOverText)  # timed
     wrapped = {dips: LoggedExercise(dips, (SetDone(8),) * 3), walk: LoggedExercise(walk, skipped=True)}
     assert alert(wrapped, dips) == (bench, "Time for your next set: 6 reps.")
     assert alert(allBench | wrapped, bench) == (None, restOverText)

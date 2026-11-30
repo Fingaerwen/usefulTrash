@@ -305,10 +305,9 @@ def nextSet(view: TodayView, after: ExerciseLine) -> ExerciseLine | None:
 
 def restAlertText(view: TodayView, after: ExerciseLine) -> str:
     """What the phone's alert says when the rest is over (RT1.3): the next set's reps, "Time for your next set: 8
-    reps.", a drop set with its drop (", drop 15"). An exercise timed in minutes, or one without a rep target, keeps
-    the plain words."""
+    reps.", a drop set with its drop (", drop 15"). Without reps to name it keeps the plain words."""
     line = nextSet(view, after)
-    if line is None or line.targetMinutes is not None or line.targetReps is None:
+    if line is None or line.targetReps is None:
         return restOverText
     reps = f"{line.targetReps} rep{'' if line.targetReps == 1 else 's'}"
     drop = f", drop {line.dropReps}" if line.dropReps is not None else ""
