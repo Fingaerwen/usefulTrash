@@ -80,12 +80,13 @@ class WeighInNotifyPlugin :
                 WeighInScheduler.cancelDaily(appContext)
                 result.success(true)
             }
-            "scheduleLeft" -> {
-                val at = WeighInScheduler.scheduleLeft(appContext, call.millis("atMillis"), call.text("title"), call.text("body"))
+            "scheduleLeft", "scheduleCook" -> {
+                val slot = if (call.method == "scheduleLeft") WeighInScheduler.leftSlot else WeighInScheduler.cookSlot
+                val at = WeighInScheduler.scheduleMoment(appContext, slot, call.millis("atMillis"), call.text("title"), call.text("body"))
                 result.success(at?.let { WeighInScheduler.formatTime(it) })
             }
-            "cancelLeft" -> {
-                WeighInScheduler.cancelLeft(appContext)
+            "cancelLeft", "cancelCook" -> {
+                WeighInScheduler.cancelMoment(appContext, if (call.method == "cancelLeft") WeighInScheduler.leftSlot else WeighInScheduler.cookSlot)
                 result.success(true)
             }
             "getStatus" -> result.success(
@@ -94,7 +95,8 @@ class WeighInNotifyPlugin :
                     "exactAlarms" to WeighInScheduler.canUseExactAlarms(appContext),
                     "weeklyNext" to WeighInScheduler.nextWeeklyMillis(appContext)?.let { WeighInScheduler.formatTime(it) },
                     "dailyNext" to WeighInScheduler.nextDailyMillis(appContext)?.let { WeighInScheduler.formatTime(it) },
-                    "leftNext" to WeighInScheduler.nextLeftMillis(appContext)?.let { WeighInScheduler.formatTime(it) },
+                    "leftNext" to WeighInScheduler.nextMomentMillis(appContext, WeighInScheduler.leftSlot)?.let { WeighInScheduler.formatTime(it) },
+                    "cookNext" to WeighInScheduler.nextMomentMillis(appContext, WeighInScheduler.cookSlot)?.let { WeighInScheduler.formatTime(it) },
                     "androidSdk" to Build.VERSION.SDK_INT,
                 )
             )

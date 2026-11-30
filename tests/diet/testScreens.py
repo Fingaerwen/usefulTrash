@@ -463,3 +463,17 @@ def testACutShowsAsTheCutCheck(loop):
         other.selectTab("targets")
         drawn(other)
 
+
+
+def testTheMealGapShowsOnTheTargets(loop):
+    """AM16: a file with mealGapMin shows it before the import and on the Targets tab, one without leaves it out."""
+    app = makeApp()
+    app.checkTargets(json.dumps(targetsFile | {"mealGapMin": 210}).encode())
+    texts = visibleTexts(drawn(app))
+    assert "Between meals" in texts and "3 h 30 min" in texts
+    loop.run_until_complete(app.confirmTargets())
+    app.selectTab("targets")
+    assert "3 h 30 min" in visibleTexts(drawn(app))
+    without = makeApp()
+    without.checkTargets(json.dumps(targetsFile).encode())
+    assert "Between meals" not in visibleTexts(drawn(without))

@@ -57,6 +57,7 @@ class TargetsView:
     waterMl: int | None
     firstBlockStart: dt.date | None  # None: the bulk check is off
     changes: tuple[AppliedChange, ...]
+    mealGapMin: int | None = None  # from finishing a meal to the next (AM16)
 
 
 @dataclass(frozen=True, slots=True)
@@ -169,7 +170,7 @@ class AmbrosiaState:
                            self.targetsFor(today, "rest"), found.targets.waterMl,
                            settings.firstBlockStart if settings else None,
                            tuple(sorted((change for change in self.changes if change.targetsImportId == found.importId),
-                                        key=lambda change: change.fromDate)))
+                                        key=lambda change: change.fromDate)), found.targets.mealGapMin)
 
     def bulkCheckView(self, today: dt.date, dismissed: dt.date | None) -> BulkCheckView | None:
         """The newest check day's outcome and its suggestion (4g). dismissed is the check day whose suggestion

@@ -172,12 +172,14 @@ class FakeGoogleWindow:
 
 
 class FakeNotifier:
-    """weighInNotify: whether Ambrosia may notify, and the evening reminder it was asked for (AM14.3)."""
+    """weighInNotify: whether Ambrosia may notify, and the evening (AM14.3) and cooking (AM16) reminders it was
+    asked for."""
 
     def __init__(self):
         self.allowed = True
         self.asked = 0
         self.left: list[tuple | None] = []  # each reminder set (milliseconds, title, body), None for each cancel
+        self.cook: list[tuple | None] = []  # the same for the cooking reminder
 
     async def requestPermission(self) -> bool:
         self.asked += 1
@@ -189,6 +191,14 @@ class FakeNotifier:
 
     async def cancelLeft(self) -> bool:
         self.left.append(None)
+        return True
+
+    async def scheduleCook(self, atMillis: int, title: str, body: str) -> str:
+        self.cook.append((atMillis, title, body))
+        return "set"
+
+    async def cancelCook(self) -> bool:
+        self.cook.append(None)
         return True
 
 

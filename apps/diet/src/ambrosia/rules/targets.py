@@ -20,6 +20,7 @@ fileFormat = "ambrosiaTargets"
 fileVersion = 1
 macroKcal = {"carbs": 4, "fat": 9}  # kcal a gram, for the macro that takes a change (4f)
 dayKinds = ("training", "rest")
+mealGapLimits = (30, 720)  # mealGapMin's range in minutes (AM16): half an hour to 12 hours
 
 
 @dataclass(frozen=True, slots=True)
@@ -67,6 +68,7 @@ class TargetsFile:
     restDay: DayTargets
     waterMl: int | None
     bulkCheck: BulkCheckSettings | None  # None: the check is off (a cut, say)
+    mealGapMin: int | None = None  # minutes from finishing a meal to the next one (AM16). None: no next meal shown
 
     def forKind(self, kind: str) -> DayTargets:
         return self.trainingDay if kind == "training" else self.restDay
@@ -123,12 +125,18 @@ def _targetsFromJson(data: Any, legacy: bool) -> FileCheck:
     if water is not None and not _whole(water, 0, 10_000):
         problems.append('"waterMl" must be a whole number of ml from 0 to 10,000, or left out.')
         water = None
+    gap = data.get("mealGapMin")
+    if gap is not None and not _whole(gap, mealGapLimits[0], mealGapLimits[1]):
+        problems.append(f'"mealGapMin" must be a whole number of minutes from {mealGapLimits[0]} to '
+                        f'{mealGapLimits[1]}, or left out.')
+        gap = None
     settings = _bulkCheck(data.get("bulkCheck"), problems, legacy) if "bulkCheck" in data else None
-    known = {"format", "version", "name", "trainingDay", "restDay", "waterMl", "bulkCheck"}
+    known = {"format", "version", "name", "trainingDay", "restDay", "waterMl", "bulkCheck", "mealGapMin"}
     problems += [f'"{key}" isn\'t a targets field: check the spelling.' for key in data if key not in known]
     if problems or None in days.values():
         return FileCheck(None, tuple(problems), tuple(warnings))
-    return FileCheck(TargetsFile(name.strip(), days["training"], days["rest"], water, settings), (), tuple(warnings))
+    return FileCheck(TargetsFile(name.strip(), days["training"], days["rest"], water, settings, gap), (),
+                     tuple(warnings))
 
 
 def _whole(value: Any, low: int, high: int) -> bool:

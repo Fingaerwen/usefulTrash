@@ -60,6 +60,14 @@ def testTheExampleFileIsRead():
     assert (settings.regularWeeks, settings.bigMissWeeks) == (8, 4)
 
 
+def testTheMealGapIsOptional():
+    """mealGapMin (AM16): minutes from finishing a meal to the next. Left out, no next meal is shown."""
+    assert targetsFromJson(changed(mealGapMin=180)).targets.mealGapMin == 180
+    assert targetsFromJson(changed(mealGapMin=...)).targets.mealGapMin is None
+    assert targetsFromJson(changed(mealGapMin=30)).targets.mealGapMin == 30
+    assert targetsFromJson(changed(mealGapMin=720)).targets.mealGapMin == 720
+
+
 def testWithoutTheBulkCheckItsOff():
     """A file without the section switches the check off, for a cut, say (4f)."""
     checked = targetsFromJson(changed(bulkCheck=..., waterMl=...))
@@ -150,6 +158,11 @@ def testAStoredFileIsReadTheWayItWasImported():
     ({"restDay__proteinG": 900}, '"restDay.proteinG" must be a whole number from 0 to 500'),
     ({"restDay__sugarG": 5}, '"restDay.sugarG" isn\'t a field there'),
     ({"waterMl": -1}, '"waterMl" must be a whole number'),
+    ({"mealGapMin": 29}, '"mealGapMin" must be a whole number of minutes from 30 to 720, or left out.'),
+    ({"mealGapMin": 721}, '"mealGapMin" must be a whole number of minutes'),
+    ({"mealGapMin": 180.5}, '"mealGapMin" must be a whole number of minutes'),
+    ({"mealGapMin": "3 h"}, '"mealGapMin" must be a whole number of minutes'),
+    ({"mealGapMin": True}, '"mealGapMin" must be a whole number of minutes'),
     ({"bulkCheck__firstBlockStart": "2026-10-27"}, "must be a Monday"),
     ({"bulkCheck__rateKgPerWeek": {"min": 0.35, "max": 0.15}}, "min below max"),
     ({"bulkCheck__stepKcal": 0}, '"bulkCheck.stepKcal"'),

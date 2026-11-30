@@ -19,6 +19,12 @@ a list of problems the user pastes back to you.
   next to the new ones, so the user can tell you what they were.
 - **Water** is optional: a daily target in ml, for the whole day's water. Some of it adds itself: 600 ml for each
   protein shake logged that day, and 1.3 L on a day with a finished Talon workout. The user adds the rest by hand.
+- **The meal gap** is optional: `mealGapMin`, the minutes from finishing a meal to the next one. The user taps
+  Finish meal when they're done eating, the app shows the next meal at that moment plus the gap, and an hour before
+  it the phone reminds them to start cooking, except overnight (22:00 to 07:00). Finishing another meal moves both.
+  It's one gap for every meal and both kinds of day. Left out, the app shows no next meal and sends no reminder. A
+  file with it needs Ambrosia 0.4-alpha or newer, on the phone too (⋮ → Problems shows the version): an older one
+  can't read it.
 - **Food isn't in the file.** The user logs what they eat from Fineli's generic foods (Finland's food database, in
   English and Finnish), packaged foods from Open Food Facts and S-kaupat, and a premade protein shake (one scoop of
   their powder, its values set in the app). The app only takes the numbers, so meal ideas stay in the chat.
@@ -79,6 +85,7 @@ a list of problems the user pastes back to you.
   "trainingDay": {"kcal": 3200, "proteinG": 160, "fatG": 90, "carbsG": 440},
   "restDay": {"kcal": 3200, "proteinG": 160, "fatG": 90, "carbsG": 440},
   "waterMl": 3000,
+  "mealGapMin": 180,
   "bulkCheck": {
     "firstBlockStart": "2026-10-26",
     "rateKgPerWeek": {"min": 0.15, "max": 0.35},
@@ -101,6 +108,7 @@ a list of problems the user pastes back to you.
 | `trainingDay` | yes | `kcal` (800 to 8,000), `proteinG` (0 to 500), `fatG` (0 to 400), `carbsG` (0 to 1,500): whole numbers |
 | `restDay` | yes | the same four, for rest days |
 | `waterMl` | no | whole ml a day, 0 to 10,000 |
+| `mealGapMin` | no | whole minutes from finishing a meal to the next, 30 to 720 (180 is 3 h) |
 | `bulkCheck` | no | leave it out to switch the check off |
 | `bulkCheck.firstBlockStart` | yes, in it | the first block's Monday, `"YYYY-MM-DD"` |
 | `bulkCheck.rateKgPerWeek` | yes, in it | `{"min": …, "max": …}` in kg a week, from −2 to 2, min below max, both at or above 0 for a bulk or both at or below 0 for a cut |

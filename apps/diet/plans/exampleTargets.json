@@ -15,6 +15,7 @@
     "carbsG": 440
   },
   "waterMl": 3000,
+  "mealGapMin": 180,
   "bulkCheck": {
     "firstBlockStart": "2026-10-26",
     "rateKgPerWeek": {

@@ -10,7 +10,7 @@ class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         val title = intent.getStringExtra(WeighInScheduler.extraTitle) ?: ""
         val body = intent.getStringExtra(WeighInScheduler.extraBody) ?: ""
-        when (intent.getStringExtra(WeighInScheduler.extraKind) ?: WeighInScheduler.kindOneOff) {
+        when (val kind = intent.getStringExtra(WeighInScheduler.extraKind) ?: WeighInScheduler.kindOneOff) {
             WeighInScheduler.kindWeekly -> {
                 WeighInScheduler.showNotification(context, title, body, WeighInScheduler.weeklyRequestCode)
                 WeighInScheduler.markFired(context, WeighInScheduler.kindWeekly) // never fire one slot twice
@@ -25,10 +25,11 @@ class AlarmReceiver : BroadcastReceiver() {
             WeighInScheduler.kindRest -> WeighInScheduler.showNotification(context, title, body,
                 WeighInScheduler.restRequestCode, WeighInScheduler.restChannelId, WeighInScheduler.restChannelName,
                 NotificationManager.IMPORTANCE_HIGH) // pops up over whatever is on screen
-            WeighInScheduler.kindLeft -> {
-                WeighInScheduler.showNotification(context, title, body, WeighInScheduler.leftRequestCode,
-                    WeighInScheduler.leftChannelId, WeighInScheduler.leftChannelName)
-                WeighInScheduler.leftFired(context)
+            WeighInScheduler.kindLeft, WeighInScheduler.kindCook -> {
+                val slot = WeighInScheduler.momentSlots.first { it.kind == kind }
+                WeighInScheduler.showNotification(context, title, body, slot.requestCode, slot.channelId,
+                    slot.channelName, slot.importance)
+                WeighInScheduler.momentFired(context, slot)
             }
             else -> WeighInScheduler.showNotification(context, title, body, WeighInScheduler.oneOffRequestCode)
         }
