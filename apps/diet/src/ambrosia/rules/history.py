@@ -19,6 +19,13 @@ def _csv(header: list[str], rows: Iterable[list[Any]]) -> str:
     return text.getvalue()
 
 
+def _text(value: str) -> str:
+    """A food's name or brand as a spreadsheet should take it. Anyone can edit Open Food Facts, so one starting with
+    = + - or @ gets a ' in front, or opening the file could run it as a formula that sends your entries somewhere
+    (SR1.5). The backup's own tables keep it as it is, since a restore needs it exact."""
+    return "'" + value if value[:1] in ("=", "+", "-", "@", "\t", "\r") else value
+
+
 def _number(value: float, decimals: int = 1) -> str:
     """12, 12.5, 340: no needless ".0"."""
     text = f"{value:.{decimals}f}"
@@ -31,9 +38,9 @@ def readableFiles(logs: Iterable[LoggedFood], water: Mapping[dt.date, int], kind
     ate against that day's targets."""
     logs = sorted(logs, key=lambda log: (log.date, meals.index(log.meal), log.loggedAt, log.logId))
     food = _csv(["date", "meal", "food", "brand", "amount", "grams or ml", "kcal", "protein g", "fat g", "carbs g"],
-                [[log.date.isoformat(), log.meal, log.name, log.brand, log.shortAmount, _number(log.grams),
-                  _number(log.values.kcal, 0), _number(log.values.proteinG), _number(log.values.fatG),
-                  _number(log.values.carbsG)] for log in logs])
+                [[log.date.isoformat(), log.meal, _text(log.name), _text(log.brand), log.shortAmount,
+                  _number(log.grams), _number(log.values.kcal, 0), _number(log.values.proteinG),
+                  _number(log.values.fatG), _number(log.values.carbsG)] for log in logs])
     dates = sorted({log.date for log in logs} | {date for date, ml in water.items() if ml})
     rows = []
     for date in (date for date in dates if date <= today):
