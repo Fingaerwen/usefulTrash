@@ -9,7 +9,7 @@ shopCodeHint = "A shop's own code: looked up only in your foods."
 def cleanBarcode(text: str) -> str:
     """The barcode typed or scanned, as digits. Raises ValueError, in plain words, if it can't be one."""
     digits = "".join(text.split())
-    if not digits.isdigit():
+    if not (digits.isascii() and digits.isdigit()):  # isdigit alone lets in other scripts' digits, like ٤ or ²
         raise ValueError("A barcode has only digits.")
     if len(digits) not in (8, 12, 13, 14):
         raise ValueError("A food barcode has 8, 12, 13 or 14 digits.")

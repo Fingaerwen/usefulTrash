@@ -121,7 +121,7 @@ def testBarcodesAreCheckedByTheirLastDigit():
     assert cleanBarcode(" 3017620422003 ") == "3017620422003"  # Nutella
     assert checkDigitFits("5449000000996") and checkDigitFits("96385074")  # Coca-Cola, an EAN-8
     for text, why in (("301762042200A", "only digits"), ("12345", "8, 12, 13 or 14"),
-                      ("3017620422004", "last digit")):
+                      ("3017620422004", "last digit"), ("٣٠١٧٦٢٠٤٢٢٠٠٣", "only digits")):  # Nutella in Arabic digits
         with pytest.raises(ValueError, match=why):
             cleanBarcode(text)
 

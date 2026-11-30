@@ -124,6 +124,13 @@ def testMissingValuesAndKilojoules():
     assert drink.complete and drink.unit == "ml" and drink.brand == "Coca-Cola" and drink.packG == 330
 
 
+def testABarcodeOfOtherDigitsIsLeftOut():
+    """A barcode the cloud would refuse (only 0 to 9 there) never reaches a saved food, so it can't get stuck as
+    refused."""
+    assert productFromJson({"product_name": "X"}, "６４１１４０１０１５０９０").barcode == ""  # full-width digits
+    assert productFromJson({"product_name": "X"}, " 6411401015090 ").barcode == "6411401015090"
+
+
 def testSearchesWaitTheirTurn():
     """At most 10 searches a minute: ten go at once, the eleventh waits until the first is a minute old. A search
     that Finland fills (AM13.1) is one call, so ten of them fit."""

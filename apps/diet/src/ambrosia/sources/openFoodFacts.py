@@ -191,7 +191,8 @@ def productFromJson(product: dict, barcode: str) -> Product:
     brands = ", ".join(brand for brand in shown if brand)
     unit = "ml" if str(product.get("product_quantity_unit") or "").lower() == "ml" else "g"
     servingG, packG = _size(product.get("serving_quantity")), _size(product.get("product_quantity"))
-    barcode = barcode.strip() if barcode.strip().isdigit() and len(barcode.strip()) <= 20 else ""
+    barcode = barcode.strip()
+    barcode = barcode if barcode.isascii() and barcode.isdigit() and len(barcode) <= 20 else ""  # the cloud's own check
     return Product(barcode, str(product.get("product_name") or "").strip(), str(brands).strip(), unit, kcal,
                    _number(nutriments.get("proteins_100g")), _number(nutriments.get("fat_100g")),
                    _number(nutriments.get("carbohydrates_100g")), servingG, packG, fromKj,
