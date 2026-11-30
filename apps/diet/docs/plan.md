@@ -2,7 +2,7 @@
 
 ## Where things stand (2026-11-30)
 - **Released:** Ambrosia 0.3-alpha on 29 Nov 2026, with Fineli, the search tuned for your shops and S-kaupat for scans. The cloud is at upgrade 005.
-- **Built, not released (AM14, section 4m):** Ambrosia 0.4-alpha with copy a meal, protein on each meal card, the evening reminder of what's left, and cut mode for the weekly check (gate 5, built at max effort). Its release and phone check are in `docs/setup.md` 11, and nothing goes out without your yes. Your Claude project needs the new brief (`apps/diet/plans/targetsFormat.md`) before it writes a cut's file.
+- **Built, not released (AM14, section 4m):** Ambrosia 0.4-alpha with copy a meal, protein on each meal card, the evening reminder of what's left, and cut mode for the weekly check (gate 5, built at max effort). Its release and phone check are in `docs/setup.md` 11, and nothing goes out without your yes. Your Claude project needs the new brief (`apps/diet/plans/targetsFormat.md`, copied to your Downloads on 30 Nov) before it writes a cut's file.
 - **Coming up:** the first real big-miss check on Sunday 6 Dec 2026, block 3 (23 Nov to 6 Dec) against block 1. With a minimum of 2 weigh-ins it needs both Fridays, 27 Nov and 4 Dec, or the block is thin and that check is skipped. Targets in the PC view shows both blocks before then.
 - **Waiting on you:** your scans and the PC view's half of the phone check (`docs/setup.md` 10), the price-label barcodes (AM11.2) and Back up now in Brave (`docs/plan.md` BK1.2).
 
