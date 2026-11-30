@@ -1,5 +1,5 @@
 """A day as Today (and History's day editor) shows it (apps/diet/docs/plan.md 4a): what's left of the day's
-target, the four meals and water (with what adds itself, AM12.4)."""
+target, the five meals and water (with what adds itself, AM12.4)."""
 
 import datetime as dt
 from dataclasses import dataclass, field

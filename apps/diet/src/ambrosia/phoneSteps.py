@@ -96,4 +96,6 @@ phoneSteps: tuple[tuple[str, ...], ...] = (
     (
         """alter table "foods" add column "fineliId" integer""",
     ),
+    # Step 6 (cloud 006): nothing. A meal can be workout too (AM15.1), and the phone keeps a log's meal as text.
+    (),
 )

@@ -96,6 +96,15 @@ def testADayInItsMealsInTheOrderLogged():
     assert dayTotal(logs, monday).kcal == pytest.approx(112 * 3 + 93)
 
 
+def testWorkoutIsTheDaysFirstMeal():
+    """AM15.1: Workout comes before breakfast, in a day's meals and in Copy a meal's order within a day."""
+    logs = [logged(skyr, 150, "breakfast", at(8), "a"), logged(chicken, 100, "workout", at(9), "b")]
+    assert list(byMeal(logs, monday)) == ["workout", "breakfast", "lunch", "dinner", "snacks"]
+    assert [log.logId for log in byMeal(logs, monday)["workout"]] == ["b"]
+    found = mealsToCopy(logs, monday + dt.timedelta(days=1), "lunch")
+    assert [meal.meal for meal in found] == ["workout", "breakfast"]
+
+
 def testRecentIsTheMostRecentlyEatenFirstAndSearchTheMostEaten():
     other = Food("f3", "label", "Protein quark, vanilla", Values(72, 10, 0.2, 7.5))
     logs = [logged(chicken, 200, when=at(12), logId="a"), logged(chicken, 200, when=at(18), logId="b"),

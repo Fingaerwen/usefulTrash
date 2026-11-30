@@ -8,6 +8,8 @@
     │ ████████████░░░░░░░░░░░░                     │
     │ PROTEIN 101/160 g  FAT 45/90 g  CARBS 199/440 │
     └───────────────────────────────────────────────┘
+    ┌ Workout    nothing yet                    +  ┐   before breakfast (AM15.1)
+    └───────────────────────────────────────────────┘
     ┌ Breakfast  600 kcal · 38 g protein        +  ┐   each meal's protein too (AM14.1)
     │ Oats, whole grain, rolled        80 g  303 kcal│
     └───────────────────────────────────────────────┘
@@ -123,7 +125,7 @@ def BulkCheckBanner(app, model):
 
 
 def dayParts(app, day: DayView, isToday: bool = False) -> list[ft.Control]:
-    """A day's summary, its four meals and water: Today (and the strip's other days), and History's day editor."""
+    """A day's summary, its five meals and water: Today (and the strip's other days), and History's day editor."""
     return [Summary(day, isToday), *[MealCard(app, day, meal) for meal in meals], WaterCard(app, day)]
 
 

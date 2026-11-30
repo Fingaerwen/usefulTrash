@@ -16,8 +16,8 @@ from typing import Any
 
 from usefulShared.tables import idNamespace
 
-meals = ("breakfast", "lunch", "dinner", "snacks")  # AM2.5, in the day's order
-mealNames = {"breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "snacks": "Snacks"}
+meals = ("workout", "breakfast", "lunch", "dinner", "snacks")  # AM2.5, in the day's order. workout from 006 (AM15.1)
+mealNames = {"workout": "Workout", "breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "snacks": "Snacks"}
 portions = ("grams", "servings", "pack")  # AM2.4: grams, servings, or part of the pack
 # fineli and sKaupat from cloud upgrade 005 (AM13.3, AM13.5). usda only for foods saved before Fineli replaced it.
 sources = ("openFoodFacts", "sKaupat", "fineli", "usda", "label")
@@ -206,7 +206,7 @@ def loggedFromRow(row: Mapping[str, Any]) -> LoggedFood:
 
 
 def byMeal(logs: Iterable[LoggedFood], date: dt.date) -> dict[str, tuple[LoggedFood, ...]]:
-    """A day's food in its four meals, each in the order you logged it."""
+    """A day's food in its meals, each in the order you logged it."""
     day = sorted((log for log in logs if log.date == date), key=lambda log: (log.loggedAt, log.logId))
     return {meal: tuple(log for log in day if log.meal == meal) for meal in meals}
 

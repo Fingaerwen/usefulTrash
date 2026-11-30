@@ -81,4 +81,6 @@ phoneSteps: tuple[tuple[str, ...], ...] = (
     ),
     # Step 5 (cloud 005): nothing Talon keeps. Ambrosia's foods take Fineli's and S-kaupat's foods (its AM13.3, AM13.5).
     (),
+    # Step 6 (cloud 006): nothing Talon keeps. Ambrosia's food logs take a Workout meal (its AM15.1).
+    (),
 )

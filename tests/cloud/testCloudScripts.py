@@ -245,6 +245,36 @@ def testFinelisAndSKaupatsFoodsAreKept(database):
         "fineli|858", "sKaupat|"]
 
 
+def testUpgrade006RunsOnlyRightAfter005(emptyDatabase):
+    """AM15.1: the Workout meal, only on a cloud at 005."""
+    for script in cloudScripts[:4]:
+        emptyDatabase.ok(script.read_text(encoding="utf-8"))
+    emptyDatabase.fails(cloudScripts[5].read_text(encoding="utf-8"), "006 needs 005")
+    assert emptyDatabase.ok('select "schemaVersion" from public."cloudInfo";') == ["4"]  # nothing changed
+    emptyDatabase.ok(cloudScripts[4].read_text(encoding="utf-8"))
+    assert emptyDatabase.ok(cloudScripts[5].read_text(encoding="utf-8"))[-1] == "upgrade 006 done"
+    assert emptyDatabase.ok('select "schemaVersion", "minAppSchema" from public."cloudInfo";') == ["6|1"]
+
+
+def testFoodLogsFromBefore006StayAsTheyWere(emptyDatabase):
+    """Every meal logged before 006 keeps its place (no new edit stamp), so the upgrade runs on a cloud with food in
+    it, and a Workout entry is refused until it's in."""
+    for script in cloudScripts[:5]:
+        emptyDatabase.ok(script.read_text(encoding="utf-8"))
+    for meal in ("breakfast", "lunch", "dinner", "snacks"):
+        emptyDatabase.ok(newRow("foodLogs", meal=f"'{meal}'"), asUser=userA)
+    emptyDatabase.fails(newRow("foodLogs", meal="'workout'"), "violates check constraint", asUser=userA)
+    before = emptyDatabase.ok('select "id", "cloudUpdatedAt", "meal" from public."foodLogs" order by "id";')
+    assert emptyDatabase.ok(cloudScripts[5].read_text(encoding="utf-8"))[-1] == "upgrade 006 done"
+    assert emptyDatabase.ok('select "id", "cloudUpdatedAt", "meal" from public."foodLogs" order by "id";') == before
+
+
+def testAWorkoutEntryIsKept(database):
+    """AM15.1: food logged under Workout, before breakfast."""
+    database.ok(newRow("foodLogs", meal="'workout'"), asUser=userA)
+    assert database.ok('select "meal" from public."foodLogs";') == ["workout"]
+
+
 def testAnOlderAmbrosiaSavingAFoodLeavesItsFineliNumberAlone(database):
     """Upgrade 005 (AM13.3): Ambrosia 0.2 knows no "fineliId", and its upsert changes only the columns it sends, so
     a Fineli food it saves again keeps its number."""

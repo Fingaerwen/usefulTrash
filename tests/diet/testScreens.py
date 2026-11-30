@@ -122,6 +122,27 @@ def testAddingAFoodThroughTheScreens(loop):
     assert "81 kcal · 1 g protein" in visibleTexts(root)  # the meal's own kcal and protein (AM14.1)
 
 
+def testWorkoutComesBeforeBreakfast(loop):
+    """AM15.1: a Workout card above Breakfast, its + adds to it like any meal's, and How much offers it too."""
+    app = makeApp()
+    root = drawn(app)
+    texts = visibleTexts(root)
+    assert texts.index("Workout") < texts.index("Breakfast") < texts.index("Lunch")
+    press(find(root, "Add to Workout", "IconButton"))
+    assert app.model.screen == "add" and app.model.addMeal == "workout"
+    root = drawn(app)
+    assert "Add to Workout" in visibleTexts(root)
+    loop.run_until_complete(app.useBarcode("3017620422003"))
+    root = drawn(app)
+    assert pillNamed(root, "Workout") is not None
+    press(find(root, "Add to Workout", "Button"))
+    [log] = [row for row in app.rows["foodLogs"].values() if not row["deleted"]]
+    assert log["meal"] == "workout"
+    root = drawn(app)
+    texts = visibleTexts(root)
+    assert texts.index("Workout") < texts.index("Nutella · Ferrero") < texts.index("Breakfast")
+
+
 def testWholePackFillsInAWeighedPacksWeight(loop):
     """AM11.1: the amount starts as usual, and Whole pack fills in the weight from the pack's barcode."""
     app = makeApp()

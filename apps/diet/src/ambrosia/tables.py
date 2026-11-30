@@ -11,7 +11,7 @@ from usefulShared.tables import Column, Table, backups, bodyWeight, exerciseLogs
 
 # The last cloud upgrade (cloud/NNN_*.sql) this app is built for. Before each sync the app reads cloudInfo and
 # syncs only if minAppSchema <= appSchema <= schemaVersion (plan 14b, UP1.1).
-appSchema = 5
+appSchema = 6
 
 # A food you've used: your copy, so Recent works offline and a label typed once is found again (4d). Its ID
 # comes from its barcode, its Fineli number or its USDA number, so the phone and the PC view saving it make one row.
@@ -37,7 +37,7 @@ foods = table(
 foodLogs = table(
     "foodLogs",
     Column("date", "date"),
-    Column("meal", "text"),  # breakfast, lunch, dinner or snacks
+    Column("meal", "text"),  # workout, breakfast, lunch, dinner or snacks
     Column("loggedAt", moment),  # its place in the meal
     Column("foodId", "uuid"),
     Column("portion", "text"),  # grams, servings or pack

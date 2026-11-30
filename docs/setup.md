@@ -349,20 +349,29 @@ Your sprint from 2026-11-30 (`apps/diet/docs/plan.md` AM14, section 4m):
 - **Cut mode:** the weekly check runs on a cut too, with its big miss mirrored, once your Claude project writes a
   cut's file from the new brief (AM14.4, built at max effort). The Targets tab shows the check's aim, like
   `Aim 0.15 to 0.35 kg a week` for your bulk.
+- **Workout before breakfast:** a Workout meal above Breakfast, for what you have around a workout (AM15.1, your
+  request the same day).
 
-No cloud upgrade: everything rides on the tables the cloud already has. Ambrosia's versionCode is 400 from this
-release on (V3b in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3.
+Workout needs cloud upgrade 006, since the cloud only takes the four meals it knows. It changes nothing else, so
+Talon 0.6 and Ambrosia 0.3 keep syncing after it. Ambrosia 0.3 doesn't know the Workout meal though, so update the
+phone before logging anything under Workout in the PC view. Ambrosia's versionCode is 400 from this release on (V3b
+in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3.
 
-**Release day, in order:**
-1. **Ambrosia has synced:** no `N waiting` beside the date.
-2. I run `python3 tools/buildRelease.py ambrosia --cloudReady` (section 5): the checks, the signed APK, the tag
+**Release day, at max effort (your rule), in order (plan 14c):**
+1. **Both apps have synced:** open Talon and Ambrosia on the phone, and neither shows `N waiting` beside the date.
+2. **A fresh backup exists:** both apps back up every 30 days, so look at the newest dates in the Drive folders
+   first. Older than a few days, say so and we look first, since Back up now in the PC view has a bug (plan BK1.2).
+3. **Cloud upgrade 006:** Supabase → SQL Editor → New query → paste the whole of
+   `cloud/006_ambrosiaWorkoutMeal.sql` (on GitHub: "Copy raw file") → Run. The last line says `upgrade 006 done`.
+   It lets a food entry's meal be workout and raises the schema number. It changes no entry you have.
+4. I run `python3 tools/buildRelease.py ambrosia --cloudReady` (section 5): the checks, the signed APK, the tag
    `ambrosia-v0.4-alpha` and the site with Ambrosia's new PC view. Talon's PC view stays as it is.
-3. You create the release on GitHub from the link it prints: `Ambrosia 0.4-alpha`, not a pre-release, with
-   `Ambrosia-0.4-alpha.apk`. Obtainium picks it up as an update. If you publish it before step 2 runs, that's fine
+5. You create the release on GitHub from the link it prints: `Ambrosia 0.4-alpha`, not a pre-release, with
+   `Ambrosia-0.4-alpha.apk`. Obtainium picks it up as an update. If you publish it before step 4 runs, that's fine
    now: the script picks up the tag GitHub made (RL5.1).
 
 **Then on the phone** (anything that looks wrong: ⋮ → Problems → **Copy**, and paste it to me):
-1. **The update:** ⋮ → Problems says `Ambrosia 0.4-alpha · schema 5`, with the same data and still signed in.
+1. **The update:** ⋮ → Problems says `Ambrosia 0.4-alpha · schema 6`, with the same data and still signed in.
 2. **Notifications:** at the first start Android asks whether Ambrosia may send notifications. Allow it.
 3. **Protein per meal:** a meal with food says `… kcal · … g protein` beside its name.
 4. **Copy a meal:** + on Lunch → **Copy a meal**. Yesterday's meals are there, each with its foods. Tap one and
@@ -375,4 +384,6 @@ release on (V3b in `docs/plan.md`), which Android takes as an update over 0.3-al
    same first block and the same outcome as before the update. (A cut has nothing to check until its file comes.)
 8. **The brief:** give your Claude project the new `apps/diet/plans/targetsFormat.md` before it writes a cut's
    file. Bulk files don't change.
+9. **Workout:** Today has a **Workout** card above Breakfast. Its + says **Add to Workout**, and a shake or food
+   added there shows in it and counts in the day. After a sync it's in the PC view's Workout too.
 
