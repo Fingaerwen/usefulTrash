@@ -18,7 +18,8 @@ a list of problems the user pastes back to you.
   the bulk check made to them. Before importing, the app shows the user the current targets (with any changes)
   next to the new ones, so the user can tell you what they were.
 - **Water** is optional: a daily target in ml, for the whole day's water. Some of it adds itself: 600 ml for each
-  protein shake logged that day, and 1.3 L on a day with a finished Talon workout. The user adds the rest by hand.
+  protein shake logged that day outside the Workout meal, and 1.3 L on a day with a finished Talon workout. The user
+  adds the rest by hand.
 - **The meal gap** is optional: `mealGapMin`, the minutes from finishing a meal to the next one. The user taps
   Finish meal when they're done eating, the app shows the next meal at that moment plus the gap, and an hour before
   it the phone reminds them to start cooking, except overnight (22:00 to 07:00). Finishing another meal moves both.
@@ -27,7 +28,9 @@ a list of problems the user pastes back to you.
   can't read it.
 - **Food isn't in the file.** The user logs what they eat from Fineli's generic foods (Finland's food database, in
   English and Finnish), packaged foods from Open Food Facts and S-kaupat, and a premade protein shake (one scoop of
-  their powder, its values set in the app). The app only takes the numbers, so meal ideas stay in the chat.
+  their powder, its values set in the app). The app only takes the numbers, so meal ideas stay in the chat. A day
+  has Breakfast, Lunch, Dinner and Snacks, and on training days a Workout meal before breakfast for what they have
+  around a workout.
 - **The weekly check** (optional, the `bulkCheck` section) runs the user's weigh-in protocol with the settings
   you give, so you own the protocol. It works for a bulk and for a cut, told apart by `rateKgPerWeek`: at or above
   0 is a bulk, at or below 0 a cut, with a loss written as a negative number (−0.6 is losing 0.6 kg a week). A range
