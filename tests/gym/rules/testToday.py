@@ -276,25 +276,27 @@ def testTheRestAlertNamesTheNextSetWithItsReps():
     words."""
     bench, dips, walk = "benchPress", "dips", "inclineWalk"
 
-    def alert(logs: dict, after: str) -> str:
+    def alert(logs: dict, after: str) -> tuple[str | None, str]:
+        """The exercise whose set comes next, and the alert's words."""
         today = view(day(0), [workout(0, finished=False)] if logs else (), logs)
-        return restAlertText(today, next(line for line in today.exercises if line.exercise.exerciseId == after))
+        line = next(line for line in today.exercises if line.exercise.exerciseId == after)
+        coming = nextSet(today, line)
+        return None if coming is None else coming.exercise.exerciseId, restAlertText(today, line)
 
     oneSet = {bench: LoggedExercise(bench, (SetDone(6, 25),))}
-    assert alert(oneSet, bench) == "Time for your next set: Bench Press, 6 reps."
+    assert alert(oneSet, bench) == (bench, "Time for your next set: 6 reps.")
     allBench = {bench: LoggedExercise(bench, (SetDone(6, 25),) * 3)}
-    assert alert(allBench, bench) == "Time for your next set: Dips, 8 reps."
-    assert alert(allBench | {dips: LoggedExercise(dips, skipped=True)}, bench) == restOverText  # the walk is timed
+    assert alert(allBench, bench) == (dips, "Time for your next set: 8 reps.")
+    assert alert(allBench | {dips: LoggedExercise(dips, skipped=True)}, bench) == (walk, restOverText)  # timed
     wrapped = {dips: LoggedExercise(dips, (SetDone(8),) * 3), walk: LoggedExercise(walk, skipped=True)}
-    assert alert(wrapped, dips) == "Time for your next set: Bench Press, 6 reps."
-    everything = allBench | wrapped
-    assert nextSet(view(day(0), [workout(0, finished=False)], everything), view(day(0)).exercises[0]) is None
-    assert alert(everything, bench) == restOverText == "Time for your next set."
+    assert alert(wrapped, dips) == (bench, "Time for your next set: 6 reps.")
+    assert alert(allBench | wrapped, bench) == (None, restOverText)
+    assert restOverText == "Time for your next set."
 
     today = view(day(0))
     first = dataclasses.replace(today.exercises[0], targetReps=1, dropReps=15)  # a drop set (DS1.1), one rep
     shown = dataclasses.replace(today, exercises=(first, *today.exercises[1:]))
-    assert restAlertText(shown, first) == "Time for your next set: Bench Press, 1 rep, drop 15."
+    assert restAlertText(shown, first) == "Time for your next set: 1 rep, drop 15."
 
 
 def testADayAheadCountsTheDaysFromTodayOnAsTrained():
