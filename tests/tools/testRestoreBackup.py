@@ -54,6 +54,24 @@ def testAnAmbrosiaBackupRestoresAmbrosiasOwnTables():
     assert "done: 6 rows from the backup" in sql
 
 
+def testADoctoredManifestCantAddSqlThroughTheFirstLine():
+    """SR1.1: the first line is a comment, and a line break in madeAt or madeBy would end it, so what follows would run
+    in Supabase's SQL editor as the project's owner. Only a time's and a device name's characters get in."""
+    buffer = io.BytesIO()
+    with zipfile.ZipFile(io.BytesIO(backup())) as original, zipfile.ZipFile(buffer, "w") as doctored:
+        for name in original.namelist():
+            content = original.read(name)
+            if name == "manifest.json":
+                manifest = json.loads(content)
+                manifest["madeAt"] = "2026-10-24\nalter role authenticated bypassrls;--"
+                manifest["madeBy"] = "phone\rdrop table public.plans;"
+                content = json.dumps(manifest).encode()
+            doctored.writestr(name, content)
+    first, rest = restoreBackup.restoreSql(buffer.getvalue()).split("\n", 1)
+    assert first.startswith("-- Restore of a Gym Tracker backup made 2026-10-24?alter?role?authenticated")
+    assert "\r" not in first and "bypassrls" not in rest and "drop table" not in first + rest
+
+
 def testABackupFromAnAppThisCodeDoesntKnowIsRefused():
     content = makeBackupZip({}, (), 3, moment, "phone", appName="Hermes")
     with pytest.raises(ValueError, match="from Hermes, which this code doesn't know"):

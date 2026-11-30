@@ -14,6 +14,7 @@ It refuses a backup made by a newer data structure than this code knows (update 
 one restores: the columns it doesn't have keep their defaults.
 """
 
+import re
 import sys
 from pathlib import Path
 
@@ -39,6 +40,13 @@ def literal(text: str, cloudType: str) -> str:
     return "'" + text.replace("'", "''") + "'::" + cloudType
 
 
+def commentText(value: object) -> str:
+    """A manifest value for the script's first line, an SQL comment. Only the characters a time or a device name has
+    get in, so a doctored backup can't end the comment with a line break and run SQL of its own as the project's
+    owner (SR1.1)."""
+    return re.sub(r"[^A-Za-z0-9:.+-]", "?", str(value))[:40]
+
+
 def restoreSql(content: bytes, backupWins: bool = False) -> str:
     """The restore script for a backup zip."""
     manifest, rowsByTable = readBackupZip(content)
@@ -55,7 +63,8 @@ def restoreSql(content: bytes, backupWins: bool = False) -> str:
     tables = {table.name: table for table in appTables}
     total = sum(len(rows) for name, rows in rowsByTable.items() if name in tables)
     article = "an" if appName[0] in "AEIOU" else "a"
-    lines = [f"-- Restore of {article} {appName} backup made {manifest['madeAt']} by the {manifest['madeBy']}, data "
+    lines = [f"-- Restore of {article} {appName} backup made {commentText(manifest['madeAt'])} by the "
+             f"{commentText(manifest['madeBy'])}, data "
              f"structure {schema}; {total} rows. " + ("Every row back as it was in the backup."
                                                       if backupWins else "Fills in what's missing."),
              "begin;",
