@@ -15,7 +15,16 @@ import flet as ft
 from ambrosia.actions import ActionRefused, AmbrosiaActions
 from ambrosia.model import AppModel, Found, LabelDraft, Picked, SearchResults, ShakeDraft, appName, appVersion
 from ambrosia.rules.barcodes import cleanBarcode, isShopCode, weighedPack
-from ambrosia.rules.foods import Food, LoggedFood, PastMeal, UsedFood, Values, mealsToCopy, searchYourFoods
+from ambrosia.rules.foods import (
+    Food,
+    LoggedFood,
+    PastMeal,
+    UsedFood,
+    Values,
+    mealsOn,
+    mealsToCopy,
+    searchYourFoods,
+)
 from ambrosia.rules.shake import ShakeValues, isShake, loggedProtein, placeholder, shakeFoodId, shakeValues
 from ambrosia.rules.targets import FileCheck, readTargetsFile, targetsFromJson
 from ambrosia.rules.week import mondayOf
@@ -548,6 +557,11 @@ class AmbrosiaBase:
             month = (month - dt.timedelta(days=1)).replace(day=1)
         self.model.historyMonth = month
         self.refresh()
+
+    def mealsOffered(self, date: dt.date, keep: str | None = None) -> tuple[str, ...]:
+        """The meals How much and the shake offer for a day (AM15.2): no Workout on a rest day, unless the entry
+        is already there."""
+        return mealsOn(self.state.dayKind(date), keep)
 
     def _dayForHistory(self, date: dt.date):
         editable = self.mode == "pc" or (self.localToday() - date).days < phoneEditableDays

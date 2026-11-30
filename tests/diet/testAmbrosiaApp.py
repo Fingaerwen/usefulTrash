@@ -502,6 +502,40 @@ def testEachShakeAddsItsWaterAndADeletedOneTakesItBack(clock):
     assert app.model.today.waterMl == 700 and app.state.water[app.localToday()] == 100
 
 
+def testAShakeUnderWorkoutAddsNoWater(clock):
+    """AM15.3: the finished workout's 1.3 L already covers it, so a shake under Workout only counts its food. Moved
+    to another meal it brings its 600 ml, and days.csv agrees."""
+    app = makeApp(clock)
+    app.openAdd("workout")
+    app.openShake()
+    run(app.saveShakeEntry(24, "workout"))
+    today = app.model.today
+    assert today.eaten.proteinG == pytest.approx(24) and today.meals["workout"]
+    assert (today.water.shakes, today.waterMl) == (0, 0)
+    assert app.state.historyFiles(app.localToday())["days.csv"].splitlines()[1].endswith(",0")
+    app.openLog(app.model.today.meals["workout"][0])
+    run(app.saveShakeEntry(24, "breakfast"))
+    assert app.model.today.waterMl == 600
+
+
+def testWorkoutIsLeftOutOnRestDays(clock):
+    """AM15.2: a rest day, and the flex day before you've trained on it, show and offer no Workout. Something
+    already logged under it keeps it there, so it never goes missing."""
+    workout, rest, flex = {"exercises": []}, {"restDay": True}, {"makeUp": ["monday"]}
+    app = makeApp(clock, rows={"plans": [plansRow([workout] * 5 + [flex, rest])]})
+    saturday, sunday = monday + dt.timedelta(days=5), monday + dt.timedelta(days=6)
+    assert app.model.today.shownMeals == ("workout", "breakfast", "lunch", "dinner", "snacks")
+    assert app.mealsOffered(monday) == ("workout", "breakfast", "lunch", "dinner", "snacks")
+    for day in (saturday, sunday):
+        assert app.state.dayView(day, monday).shownMeals == ("breakfast", "lunch", "dinner", "snacks")
+        assert app.mealsOffered(day) == ("breakfast", "lunch", "dinner", "snacks")
+        assert app.mealsOffered(day, "workout")[0] == "workout"  # an entry already there keeps its meal
+    app.openAdd("workout", sunday)
+    run(app.useBarcode("3017620422003"))
+    run(app.saveAmount("grams", 30, "workout"))
+    assert app.state.dayView(sunday, monday).shownMeals[0] == "workout"
+
+
 def testAFinishedTalonWorkoutThatCountsAdds13Litres(clock):
     from ambrosiaStandIn import talonRows, talonWorkout
     today = clock().date()

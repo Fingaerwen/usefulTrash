@@ -143,6 +143,35 @@ def testWorkoutComesBeforeBreakfast(loop):
     assert texts.index("Workout") < texts.index("Nutella · Ferrero") < texts.index("Breakfast")
 
 
+def testAShakeUnderWorkoutSaysNoWater(loop):
+    """AM15.3: the shake screen shows the 600 ml only for a meal that gets it."""
+    app = makeApp()
+    app.openAdd("workout")
+    app.openShake()
+    shake = draw(ShakeScreen, app, app.model)
+    assert "P 24 g · F 1.5 g · C 3 g" in visibleTexts(shake)
+    press(pillNamed(shake, "Lunch"))
+    redraw(shake)
+    assert "P 24 g · F 1.5 g · C 3 g · 600 ml water" in visibleTexts(shake)
+
+
+def testNoWorkoutCardOnARestDay(loop):
+    """AM15.2: Sunday is a rest day in the plan, so its Today has no Workout card and How much offers no Workout."""
+    clock = FakeClock(dt.datetime(2026, 11, 1, 11, 0, tzinfo=dt.UTC))  # a Sunday
+    week = [{"exercises": []}] * 5 + [{"makeUp": ["monday"]}, {"restDay": True}]
+    plan = {"id": "11111111-1111-1111-1111-111111111111", "deleted": False, "effectiveDate": dt.date(2026, 10, 1),
+            "importedAt": dt.datetime(2026, 10, 1, tzinfo=dt.UTC), "planJson": {"week": week}}
+    app = StandInApp(userA, clock, lambda: clock().date(), "phone", products={"3017620422003": nutella},
+                     rows={"plans": [plan]})
+    root = drawn(app)
+    texts = visibleTexts(root)
+    assert "Workout" not in texts and "Breakfast" in texts
+    app.openAdd("lunch")
+    loop.run_until_complete(app.useBarcode("3017620422003"))
+    root = drawn(app)
+    assert "Workout" not in visibleTexts(root) and pillNamed(root, "Breakfast") is not None
+
+
 def testWholePackFillsInAWeighedPacksWeight(loop):
     """AM11.1: the amount starts as usual, and Whole pack fills in the weight from the pack's barcode."""
     app = makeApp()

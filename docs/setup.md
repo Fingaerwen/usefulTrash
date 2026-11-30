@@ -349,8 +349,9 @@ Your sprint from 2026-11-30 (`apps/diet/docs/plan.md` AM14, section 4m):
 - **Cut mode:** the weekly check runs on a cut too, with its big miss mirrored, once your Claude project writes a
   cut's file from the new brief (AM14.4, built at max effort). The Targets tab shows the check's aim, like
   `Aim 0.15 to 0.35 kg a week` for your bulk.
-- **Workout before breakfast:** a Workout meal above Breakfast, for what you have around a workout (AM15.1, your
-  request the same day).
+- **Workout before breakfast:** a Workout meal above Breakfast, for what you have around a workout, left out on
+  rest days (AM15.1, AM15.2). A shake under Workout counts its food and adds no water, since finishing the workout
+  already adds 1.3 L (AM15.3).
 
 Workout needs cloud upgrade 006, since the cloud only takes the four meals it knows. It changes nothing else, so
 Talon 0.6 and Ambrosia 0.3 keep syncing after it. Ambrosia 0.3 doesn't know the Workout meal though, so update the
@@ -384,6 +385,9 @@ in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3.
    same first block and the same outcome as before the update. (A cut has nothing to check until its file comes.)
 8. **The brief:** give your Claude project the new `apps/diet/plans/targetsFormat.md` before it writes a cut's
    file. Bulk files don't change.
-9. **Workout:** Today has a **Workout** card above Breakfast. Its + says **Add to Workout**, and a shake or food
-   added there shows in it and counts in the day. After a sync it's in the PC view's Workout too.
+9. **Workout:** a training day's Today has a **Workout** card above Breakfast. Its + says **Add to Workout**, and
+   a shake or food added there shows in it and counts in the day. After a sync it's in the PC view's Workout too.
+   Sunday has no Workout card.
+10. **A shake under Workout:** the shake screen says no water while Workout is picked, and after adding it the
+   water card's total stays the same.
 

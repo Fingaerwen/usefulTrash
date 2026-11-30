@@ -22,7 +22,7 @@
 import flet as ft
 
 from ambrosia.model import Found
-from ambrosia.rules.foods import FoodProblem, PastMeal, copyDays, gramsFor, mealNames, meals, packText
+from ambrosia.rules.foods import FoodProblem, PastMeal, copyDays, gramsFor, mealNames, packText
 from ambrosia.screens.common import Notice, backButton, dayText, dayWords, kcalText, shortDay
 from ambrosia.sources.genericFoods import credit as genericCredit
 from ambrosia.sources.openFoodFacts import credit as packagedCredit
@@ -286,7 +286,7 @@ def AmountScreen(app, model):
         addsText,
         label("Meal"),
         ft.Row([pill(mealNames[option], option == meal, on_click=lambda e, option=option: setMeal(option))
-                for option in meals], spacing=6, wrap=True),
+                for option in app.mealsOffered(picked.date, picked.meal)], spacing=6, wrap=True),
         ft.Container(height=4),
         buttons,
     ])

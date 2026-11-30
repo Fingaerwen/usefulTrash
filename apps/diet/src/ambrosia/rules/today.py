@@ -4,7 +4,7 @@ target, the five meals and water (with what adds itself, AM12.4)."""
 import datetime as dt
 from dataclasses import dataclass, field
 
-from ambrosia.rules.foods import LoggedFood, Values
+from ambrosia.rules.foods import LoggedFood, Values, mealsOn
 from ambrosia.rules.targets import DayTargets
 
 
@@ -15,8 +15,9 @@ workoutWaterMl = 1300  # drunk at a finished Talon workout that counts (AM12.4)
 @dataclass(frozen=True, slots=True)
 class DayWater:
     """A day's water and where it comes from (AM12.4): what you added with +250 ml or the pencil, 600 ml for each
-    protein shake that day, and 1.3 L when Talon has a finished workout that counts. Only what you added is stored,
-    the rest is worked out, so a deleted shake or workout takes its water with it (AM12.5)."""
+    protein shake that day outside Workout (AM15.3), and 1.3 L when Talon has a finished workout that counts. Only
+    what you added is stored, the rest is worked out, so a deleted shake or workout takes its water with it
+    (AM12.5)."""
 
     byHandMl: int = 0
     shakes: int = 0
@@ -48,6 +49,11 @@ class DayView:
     targetsLater: bool = False  # no targets on this day, but a targets file applies from a later day
     ahead: bool = False  # a day after today (the day strip, AM12.1): food yes, water not yet, like Talon's steps
     water: "DayWater | None" = None  # where the day's water comes from (AM12.4)
+
+    @property
+    def shownMeals(self) -> tuple[str, ...]:
+        """The meal cards to show (AM15.2): no Workout on a rest day, unless something is logged under it."""
+        return mealsOn(self.kind, "workout" if self.meals.get("workout") else None)
 
     @property
     def leftKcal(self) -> float | None:

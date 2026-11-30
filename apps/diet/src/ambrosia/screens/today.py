@@ -8,7 +8,7 @@
     │ ████████████░░░░░░░░░░░░                     │
     │ PROTEIN 101/160 g  FAT 45/90 g  CARBS 199/440 │
     └───────────────────────────────────────────────┘
-    ┌ Workout    nothing yet                    +  ┐   before breakfast (AM15.1)
+    ┌ Workout    nothing yet                    +  ┐   before breakfast (AM15.1), not on rest days (AM15.2)
     └───────────────────────────────────────────────┘
     ┌ Breakfast  600 kcal · 38 g protein        +  ┐   each meal's protein too (AM14.1)
     │ Oats, whole grain, rolled        80 g  303 kcal│
@@ -27,7 +27,7 @@ under its own date. Like Talon's steps, water can't be added to a day ahead, sin
 
 import flet as ft
 
-from ambrosia.rules.foods import LoggedFood, mealNames, meals, total
+from ambrosia.rules.foods import LoggedFood, mealNames, total
 from ambrosia.rules.today import DayView, DayWater
 from ambrosia.screens.bulkCheck import blockLine, checkName, ruleText, suggestionTitle
 from ambrosia.screens.common import Banners, Menu, Notice, dayText, dayWords, kcalText, months, weekdays
@@ -125,8 +125,9 @@ def BulkCheckBanner(app, model):
 
 
 def dayParts(app, day: DayView, isToday: bool = False) -> list[ft.Control]:
-    """A day's summary, its five meals and water: Today (and the strip's other days), and History's day editor."""
-    return [Summary(day, isToday), *[MealCard(app, day, meal) for meal in meals], WaterCard(app, day)]
+    """A day's summary, its meals (no Workout on a rest day, AM15.2) and water: Today (and the strip's other days),
+    and History's day editor."""
+    return [Summary(day, isToday), *[MealCard(app, day, meal) for meal in day.shownMeals], WaterCard(app, day)]
 
 
 def bar(fraction: float, height: int = 6) -> ft.ProgressBar:

@@ -24,6 +24,18 @@ sources = ("openFoodFacts", "sKaupat", "fineli", "usda", "label")
 maxGrams = 10_000.0  # one entry. More is a typing mistake
 
 
+def mealsOn(kind: str, keep: str | None = None) -> tuple[str, ...]:
+    """The meals a day shows and offers (AM15.2): a rest day has no Workout, unless `keep` is Workout, where
+    something is already logged under it."""
+    return tuple(meal for meal in meals if meal != "workout" or kind != "rest" or keep == "workout")
+
+
+def addsShakeWater(meal: str) -> bool:
+    """A shake brings its 600 ml of water (AM12.4), except under Workout, where the workout's own 1.3 L already
+    covers what's drunk with it (AM15.3)."""
+    return meal != "workout"
+
+
 class FoodProblem(ValueError):
     """A food or amount that can't be used, in plain words for the screen."""
 

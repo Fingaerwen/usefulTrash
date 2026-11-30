@@ -12,7 +12,17 @@ from dataclasses import dataclass
 from typing import Any
 
 from ambrosia.rules.bulkCheck import BlockCheck, Comparison, latestCheck, nextCheckDate
-from ambrosia.rules.foods import Food, LoggedFood, UsedFood, byMeal, dayTotal, foodFromRow, loggedFromRow, yourFoods
+from ambrosia.rules.foods import (
+    Food,
+    LoggedFood,
+    UsedFood,
+    addsShakeWater,
+    byMeal,
+    dayTotal,
+    foodFromRow,
+    loggedFromRow,
+    yourFoods,
+)
 from ambrosia.rules.history import readableFiles
 from ambrosia.rules.targets import (
     AppliedChange,
@@ -118,12 +128,15 @@ class AmbrosiaState:
         return found.targets.waterMl if found else None
 
     def dayWater(self, date: dt.date, today: dt.date) -> DayWater:
-        """A day's water (AM12.4): what you added, the shakes that day, and Talon's workout once it's finished
-        (Finish tapped, or the day over) and counts (WD4.1)."""
-        shakes = sum(1 for log in self.logs if log.date == date and isShake(log.foodId, self.userId))
+        """A day's water (AM12.4): what you added, the shakes that day outside Workout (AM15.3), and Talon's
+        workout once it's finished (Finish tapped, or the day over) and counts (WD4.1)."""
+        shakes = sum(1 for log in self.logs if log.date == date and self._shakeWithWater(log))
         workout = any(workout.date == date and workout.counts and isFinished(workout, today)
                       for workout in self.workouts)
         return DayWater(self.water.get(date, 0), shakes, workout)
+
+    def _shakeWithWater(self, log: LoggedFood) -> bool:
+        return isShake(log.foodId, self.userId) and addsShakeWater(log.meal)
 
     def dayView(self, date: dt.date, today: dt.date, editable: bool = True, ahead: bool = False) -> DayView:
         kind = self.dayKind(date)
@@ -173,7 +186,7 @@ class AmbrosiaState:
 
     def historyFiles(self, today: dt.date) -> dict[str, str]:
         """The readable history for the backups and Export CSV (AM5.6): food.csv and days.csv."""
-        dates = (set(self.water) | {log.date for log in self.logs if isShake(log.foodId, self.userId)}
+        dates = (set(self.water) | {log.date for log in self.logs if self._shakeWithWater(log)}
                  | {workout.date for workout in self.workouts})
         water = {date: self.dayWater(date, today).totalMl for date in dates}  # with what adds itself (AM12.4)
         return readableFiles(self.logs, water, self.dayKind, self.targetsFor, today)
