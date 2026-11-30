@@ -43,3 +43,17 @@ made after the backup (a workout logged since, say) stay.
   first. An older backup restores fine.
 - It's tested on a throwaway local copy (`tests/cloud/testCloudScripts.py`), never on your data, and the
   test runs again whenever the data structure changes.
+
+## If your phone is lost or stolen
+
+While the phone stays locked, its encryption keeps the apps' data and sign-in out of reach. To cut it off from your
+data anyway (SR1.4):
+
+1. Supabase → your project → **SQL Editor** → **New query** → `delete from auth.sessions;` → **Run**. That signs out
+   every phone and browser at once, the lost one included, and the last sign-in it had stops working within the
+   hour. You sign in again on the phone and the PC you still have, and nothing waiting to be sent is lost.
+2. [Your Google connections](https://myaccount.google.com/connections) → the entry for the apps' Google project →
+   remove its access. That ends the apps' Drive access. The phone asks for it again at its next backup.
+3. Google's [Find My Device](https://www.google.com/android/find) can lock or erase the phone.
+
+No key or password of the apps' own lives on the phone, so there's nothing else to change.
