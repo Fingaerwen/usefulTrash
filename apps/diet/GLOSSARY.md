@@ -1,0 +1,40 @@
+# Ambrosia
+
+The diet app: what you eat, counted against the daily targets from your targets file, with your Talon workouts and weigh-ins read from Talon.
+
+## Language
+
+### Meals
+
+**Meal**:
+One of the day's five, in order: the **Workout meal**, Breakfast, Lunch, Dinner and Snacks.
+
+**Workout meal**:
+The **Meal** before Breakfast, for what you have around a **Talon workout**.
+_Avoid_: workout on its own
+
+**Talon workout**:
+A day's training as Talon logs it.
+_Avoid_: session, workout on its own
+
+### Finishing a meal
+
+**Finish time**:
+When you tapped Finish meal on a **Meal**. A meal has at most one a day. Not the same as a finished **Talon workout**.
+
+**Between meals**:
+The time from a **Finish time** to the **Next meal**, set by the targets file.
+_Avoid_: meal gap, interval
+
+**Next meal**:
+The newest **Finish time** plus **Between meals**.
+
+### Reminders
+
+**Cooking reminder**:
+The notification an hour before the **Next meal**.
+_Avoid_: meal reminder
+
+**Evening reminder**:
+The 20:00 notification with the food left today.
+_Avoid_: meal reminder
