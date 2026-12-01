@@ -8,7 +8,7 @@ doesn't need version numbers or status, only what I want.*
 My repo is **usefulTrash**. Claude Code works in it. It holds two Android apps that each also have a **PC view**
 (the same app in a browser, both on one website). They share one cloud (Supabase, signed in with Google), so
 whatever I log on the phone shows in the PC view and the other way round. Both back up to my Google Drive and
-install on my phone through Obtainium from the repo's GitHub releases. My phone is a OnePlus Nord 4 on Android 16.
+install on my phone through Obtainium from the repo's GitHub releases. My phone runs Android 16.
 Both apps are dark only. In either app, ⋮ → Problems shows the version and the sync state.
 
 ### Talon, the gym app (`apps/gym`)

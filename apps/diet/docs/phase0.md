@@ -1,6 +1,6 @@
 # Ambrosia Phase 0: feasibility check results
 
-Throwaway spike app: `apps/diet/spike/` (plan section 6), with the new extension `extensions/barcodeScan`. Test phone: OnePlus Nord 4 (Android, arm64). PC: Bazzite, Python 3.14.7, Flet 1.0.3.
+Throwaway spike app: `apps/diet/spike/` (plan section 6), with the new extension `extensions/barcodeScan`. Test phone: your Android phone (arm64). PC: Bazzite, Python 3.14.7, Flet 1.0.3.
 Status legend: ✅ pass · ❌ fail · ⏳ not tested yet · 🟡 partly tested (the PC side passed, the phone side is yours)
 
 | # | Check | Status | Notes |

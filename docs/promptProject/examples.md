@@ -27,7 +27,7 @@ Changes for Ambrosia.
 - Example: next meal at 15:10 -> notification at 14:10.
 - If I finish a meal again before the notification goes off, cancel the old notification and schedule a new one.
 
-Before writing code: check what Ambrosia is built with and tell me how push notifications would work on my phone (OnePlus Nord 4, Android), including whether they still arrive when the app is closed and what permissions I need to give. Ask me before choosing an approach.
+Before writing code: check what Ambrosia is built with and tell me how push notifications would work on my phone (Android 16), including whether they still arrive when the app is closed and what permissions I need to give. Ask me before choosing an approach.
 </prompt>
 <notes>
 Split into three numbered changes with the examples you gave. The gap and the notification approach are left as questions for Claude Code, as you asked.

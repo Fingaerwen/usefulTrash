@@ -137,7 +137,7 @@ object WeighInScheduler {
 
     /**
      * Sets an alarm that still fires in Doze mode.
-     * Every kind but the one-off test: alarm-clock mode (review F21.2). OnePlus stretched normal
+     * Every kind but the one-off test: alarm-clock mode (review F21.2). The phone stretched normal
      * exact alarms into a 1-hour window even with battery "Unrestricted", while alarm-clock alarms (like the
      * Clock app's) stay on the dot. Side effect: Android shows an alarm icon and lists it as the next alarm.
      * Other alarms: exact if allowed, otherwise Android may delay them a little.
