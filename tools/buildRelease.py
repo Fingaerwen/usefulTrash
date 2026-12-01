@@ -11,7 +11,9 @@
    command line, never printed (F20, checked in Flet 1.0.3: its logs never show the environment). One release key
    signs both apps.
 4. Checks after: the package guard and the leak scan on each build (secret formats, private .env values,
-   the signing password), and each APK's signing certificate must match apps/gym/signingCertificate.txt.
+   the signing password), each APK's signing certificate must match apps/gym/signingCertificate.txt, and the
+   third-party Python packages inside each APK and PC view must be the ones tools/bundledPackages.txt lists (SR1.8):
+   Flet's build takes the newest from PyPI each time, so a new version stops the release until it's been looked at.
 5. Tags each version. Then, once you confirm any cloud upgrade for this release is done (14c), publishes the site
    to the gh-pages branch as one commit replacing the last (P6.1, 4c): the start page as its index, about.html,
    privacy.html and driveToken.html at the top, and both PC views, /talon/ and /ambrosia/. An app that isn't in
@@ -33,7 +35,8 @@ import sys
 import tarfile
 import tempfile
 import tomllib
-from collections.abc import Mapping
+import zipfile
+from collections.abc import Iterable, Mapping
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -46,6 +49,7 @@ python = repoRoot / ".venv" / "bin" / "python"
 flet = repoRoot / ".venv" / "bin" / "flet"
 signingEnvPath = Path.home() / ".local" / "share" / "usefulTrash" / "signing" / "signing.env"
 fingerprintPath = repoRoot / "apps" / "gym" / "signingCertificate.txt"  # the release key's, for both apps
+bundledListPath = repoRoot / "tools" / "bundledPackages.txt"  # the third-party packages a build may hold (SR1.8)
 siteAddress = "https://fingaerwen.github.io/usefulTrash/"
 sitePages = ("about.html", "privacy.html", "driveToken.html")  # at the addresses Google has registered (4c)
 
@@ -156,6 +160,67 @@ def certificateDigest(apk: Path) -> str:
     return ":".join(digest[i:i + 2] for i in range(0, len(digest), 2))
 
 
+def distInfoPackages(entries: Iterable[str], folder: str = "") -> set[tuple[str, str]]:
+    """(name, version) of every package with a .dist-info folder among a zip's entries, inside `folder` there. Our own
+    packages are left out, the package guard checks those (CS1.1)."""
+    found = set()
+    for entry in entries:
+        if not entry.startswith(folder):
+            continue
+        top = entry[len(folder):].split("/", 1)[0]
+        if top.endswith(".dist-info") and "-" in top:
+            name, version = top.removesuffix(".dist-info").split("-", 1)
+            name = re.sub(r"[-_.]+", "_", name).lower()
+            if not name.startswith("usefultrash"):
+                found.add((name, version))
+    return found
+
+
+def bundledPackages(apk: Path, web: Path) -> set[tuple[str, str, str]]:
+    """The third-party Python packages inside a build (SR1.8): ("apk", name, version) from the APK's sitepackages.zip
+    and ("web", name, version) from the PC view's app.zip."""
+    with zipfile.ZipFile(apk) as archive:
+        sitePackages = archive.read("assets/sitepackages.zip")
+    with zipfile.ZipFile(io.BytesIO(sitePackages)) as inside:
+        inApk = distInfoPackages(inside.namelist())
+    with zipfile.ZipFile(web / "assets" / "app" / "app.zip") as archive:
+        inWeb = distInfoPackages(archive.namelist(), "__pypackages__/")
+    return {("apk", *package) for package in inApk} | {("web", *package) for package in inWeb}
+
+
+def readBundledList(path: Path = bundledListPath) -> set[tuple[str, str, str]]:
+    """tools/bundledPackages.txt: "apk" or "web", a name and a version on each line, and # for notes."""
+    found = set()
+    for line in path.read_text(encoding="utf-8").splitlines():
+        line = line.split("#", 1)[0].strip()
+        if line:
+            where, name, version = line.split()
+            found.add((where, name, version))
+    return found
+
+
+def bundledListText(packages: set[tuple[str, str, str]]) -> str:
+    """Packages as the list's lines, sorted."""
+    return "".join(f"{where} {name} {version}\n" for where, name, version in sorted(packages))
+
+
+def packageChanges(listed: set[tuple[str, str, str]], built: set[tuple[str, str, str]]) -> list[str]:
+    """How a build's packages differ from the list, in plain words."""
+    before = {(where, name): version for where, name, version in listed}
+    after = {(where, name): version for where, name, version in built}
+    changes = []
+    for where, name in sorted(before.keys() | after.keys()):
+        old, new = before.get((where, name)), after.get((where, name))
+        kind = "APK" if where == "apk" else "PC view"
+        if old is None:
+            changes.append(f"{name} {new} is new in the {kind}")
+        elif new is None:
+            changes.append(f"{name} {old} is gone from the {kind}")
+        elif old != new:
+            changes.append(f"{name} {old} → {new} in the {kind}")
+    return changes
+
+
 def step(text: str) -> None:
     print(f"\n▶ {text}")
 
@@ -228,7 +293,13 @@ def checksAfter(app: App, apk: Path, signing: dict[str, str]) -> None:
     expected = fingerprintPath.read_text(encoding="utf-8").strip()
     if certificateDigest(apk) != expected:
         raise ReleaseStopped("The APK isn't signed with the release key (its certificate doesn't match).")
-    print("  ✓ package guard, leak scan, signed with the release key")
+    built = bundledPackages(apk, app.folder / "build" / "web")
+    changes = packageChanges(readBundledList(), built)
+    if changes:
+        raise ReleaseStopped(f"{app.title}'s build holds other packages than tools/bundledPackages.txt lists (SR1.8): "
+                             + ", ".join(changes) + ". Look at each new version first. Once it's fine, these are the "
+                             "list's lines:\n" + bundledListText(built))
+    print("  ✓ package guard, leak scan, signed with the release key, the listed packages")
 
 
 # --- The site (P6.1, 4c) ------------------------------------------------------------------------

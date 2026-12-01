@@ -1,0 +1,21 @@
+# The third-party Python packages inside both apps' builds (SR1.8): apk or web (the PC view), name, version.
+# Flet's build takes the newest of these from PyPI every time, only flet itself is pinned, so tools/buildRelease.py
+# stops when a build holds anything else. Look at the new version first (its advisories, its age, its changes), then
+# put the lines the script prints here. Our own packages (usefulTrash…) aren't listed, the package guard checks them.
+# Read from Talon 0.6-alpha's and Ambrosia 0.4-alpha's builds, the same in both.
+apk anyio 4.16.0
+apk certifi 2026.11.20
+apk flet 1.0.3
+apk h11 0.16.0
+apk httpcore 1.0.9
+apk httpx 0.29.0
+apk idna 3.20
+apk msgpack 1.2.4
+apk oauthlib 4.0.1
+apk repath 0.9.0
+apk six 1.17.0
+apk typing_extensions 4.16.0
+web flet 1.0.3
+web msgpack 1.2.4
+web repath 0.9.0
+web six 1.17.0

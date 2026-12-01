@@ -76,3 +76,52 @@ def testFingerprintsAreReadFromKeytoolsListing():
 def testTheSigningFolderIsOutsideTheRepo():
     assert buildRelease.repoRoot not in buildRelease.signingEnvPath.parents
     assert makeSigningKey.signingFolder == buildRelease.signingEnvPath.parent
+
+
+def testTheBundledPackagesAreReadFromTheApkAndThePcView(tmp_path):
+    """SR1.8: the APK's sitepackages.zip and the PC view's app.zip, by their .dist-info folders, without our own."""
+    import io
+    import zipfile
+
+    inside = io.BytesIO()
+    with zipfile.ZipFile(inside, "w") as packages:
+        for entry in ("certifi-2026.11.20.dist-info/RECORD", "certifi/cacert.pem",
+                      "typing_extensions-4.16.0.dist-info/", "usefultrashshared-0.1.0.dist-info/RECORD",
+                      "Some.Odd_Name-2.0.dist-info/METADATA"):
+            packages.writestr(entry, "")
+    apk = tmp_path / "app.apk"
+    with zipfile.ZipFile(apk, "w") as archive:
+        archive.writestr("assets/sitepackages.zip", inside.getvalue())
+    web = tmp_path / "web"
+    (web / "assets" / "app").mkdir(parents=True)
+    with zipfile.ZipFile(web / "assets" / "app" / "app.zip", "w") as archive:
+        for entry in ("__pypackages__/msgpack-1.2.4.dist-info/RECORD", "__pypackages__/msgpack/__init__.pyc",
+                      "__pypackages__/usefultrashsecurestore-0.1.0.dist-info/RECORD", "main.pyc",
+                      "x-9.dist-info/RECORD"):
+            archive.writestr(entry, "")
+    assert buildRelease.bundledPackages(apk, web) == {
+        ("apk", "certifi", "2026.11.20"), ("apk", "typing_extensions", "4.16.0"), ("apk", "some_odd_name", "2.0"),
+        ("web", "msgpack", "1.2.4")}
+
+
+def testANewVersionStopsTheReleaseWithTheListsNewLines():
+    """SR1.8: any difference is named, and the lines to put in the list once it's been looked at are printed."""
+    listed = {("apk", "certifi", "2026.11.20"), ("apk", "six", "1.17.0"), ("web", "six", "1.17.0")}
+    built = {("apk", "certifi", "2026.12.1"), ("apk", "six", "1.17.0"), ("apk", "evil", "0.1"),
+             ("web", "six", "1.17.0")}
+    assert buildRelease.packageChanges(listed, listed) == []
+    assert buildRelease.packageChanges(listed, built) == ["certifi 2026.11.20 → 2026.12.1 in the APK",
+                                                          "evil 0.1 is new in the APK"]
+    gone = buildRelease.packageChanges(listed, built - {("web", "six", "1.17.0")})
+    assert gone[-1] == "six 1.17.0 is gone from the PC view"
+    assert buildRelease.bundledListText(built).splitlines()[0] == "apk certifi 2026.12.1"
+
+
+def testTheListInTheRepoHasBothBuildsAndThePinnedFlet():
+    """SR1.8: tools/bundledPackages.txt lists the APK's packages and the PC view's, with the flet both apps pin."""
+    listed = buildRelease.readBundledList()
+    assert {where for where, _, _ in listed} == {"apk", "web"}
+    for app in (talon, ambrosia):
+        pinned = (app.folder / "pyproject.toml").read_text(encoding="utf-8")
+        assert all(f'"flet=={version}"' in pinned for where, name, version in listed if name == "flet")
+    assert not any(name.startswith("usefultrash") for _, name, _ in listed)
