@@ -4,7 +4,8 @@ the phone ends up here or in appBase.py. The screens only read the model and cal
 Start-up: upgrade the phone's database if needed (14c), restore the saved session (T1.1), then the first download
 if this phone has none yet (14b), then Today with sync running in the background. After the first sync of each
 start, the automatic backup runs if it's due (AM5.6). Beside start-up, Android asks once whether Ambrosia may notify,
-for the evening reminder of the food left today (AM14.3), which is set again whenever what it would say changes.
+for the evening reminder of the food left today (AM14.3) and the cooking reminder an hour before the next meal
+(AM16), each set again whenever what it would say changes.
 """
 
 import asyncio
@@ -16,6 +17,8 @@ from typing import Any
 
 from ambrosia.appBase import AmbrosiaBase
 from ambrosia.phoneSteps import phoneSteps
+from ambrosia.rules.nextMeal import cookingReminder
+from ambrosia.rules.nextMeal import title as cookTitle
 from ambrosia.rules.reminder import Reminder, eveningReminder, leftOf
 from ambrosia.rules.reminder import title as reminderTitle
 from ambrosia.tables import appSchema, appTables, dietTables
@@ -51,11 +54,13 @@ class PhoneApp(AmbrosiaBase):
         self.engine: SyncEngine | None = None
         self.syncLoop: SyncLoop | None = None
         self.lastOutcome = SyncOutcome("none")
-        self.zone = zone  # the clock the evening reminder's 20:00 is on. None: the phone's own (AM14.3)
+        self.zone = zone  # the clock the reminders and finish times are on. None: the phone's own (AM14.3, AM16)
         self.mainLoop: asyncio.AbstractEventLoop | None = None  # the app's loop, for work started off it (onResume)
         self.remindersAllowed = False  # Android said Ambrosia may notify
         self.reminderSet: Reminder | None | bool = False  # what the evening reminder was last set to. False: not yet
         self.reminderTask: asyncio.Task | None = None
+        self.cookFor: Reminder | None | bool = False  # the next meal's cooking reminder last handled. False: not yet
+        self.cookTask: asyncio.Task | None = None
 
     # --- Start-up ----------------------------------------------------------------------------
 
@@ -130,11 +135,11 @@ class PhoneApp(AmbrosiaBase):
         self.syncLoop.start()
         self.startReminders()
 
-    # --- The evening reminder (AM14.3) -------------------------------------------------------
+    # --- The evening reminder (AM14.3) and the cooking reminder (AM16) ------------------------
 
     def startReminders(self) -> None:
         """Asks once whether Ambrosia may notify, beside start-up, so Today never waits for your answer (as Talon
-        does with its creatine reminder). A no just means no evening reminder."""
+        does with its creatine reminder). A no just means no reminders."""
         self.remindersTask = asyncio.get_running_loop().create_task(self._allowReminders())
 
     async def _allowReminders(self) -> None:
@@ -144,7 +149,7 @@ class PhoneApp(AmbrosiaBase):
             self.log.problem("reminders", "Ambrosia couldn't ask whether it may notify.", type(problem).__name__)
             return
         if not self.remindersAllowed:
-            self.log.info("reminders", "notifications aren't allowed, so there's no evening reminder")
+            self.log.info("reminders", "notifications aren't allowed, so there are no reminders")
             return
         self.updateReminder()
 
@@ -155,10 +160,14 @@ class PhoneApp(AmbrosiaBase):
         return eveningReminder(self.clock(), self.zone, leftOf(self.state.dayView(today, today)),
                                leftOf(self.state.dayView(tomorrow, today, ahead=True)))
 
+    def cookReminder(self) -> Reminder | None:
+        """The next meal's cooking reminder (rules/nextMeal.py), whether or not it has gone off yet."""
+        return cookingReminder(self.nextMealNow(), self.zone)
+
     def updateReminder(self) -> None:
-        """Sets the evening reminder again when what it would say has changed, after every refresh. Run off the
-        app's loop (Flet runs onResume in a thread), it hands itself over to the loop. Each setting waits for the one
-        before, so the phone ends up with the newest."""
+        """Sets the evening reminder and the cooking reminder again when what either would say has changed, after
+        every refresh. Run off the app's loop (Flet runs onResume in a thread), it hands itself over to the loop. Each
+        setting waits for the one before, so the phone ends up with the newest."""
         if not self.remindersAllowed or self.store is None:
             return
         try:
@@ -168,10 +177,14 @@ class PhoneApp(AmbrosiaBase):
                 self.mainLoop.call_soon_threadsafe(self.updateReminder)
             return
         reminder = self.leftReminder()
-        if reminder == self.reminderSet:
-            return
-        self.reminderSet = reminder
-        self.reminderTask = loop.create_task(self._setReminder(reminder, self.reminderTask))
+        if reminder != self.reminderSet:
+            self.reminderSet = reminder
+            self.reminderTask = loop.create_task(self._setReminder(reminder, self.reminderTask))
+        cook = self.cookReminder()
+        if cook != self.cookFor:  # a new next meal: a finish, an Undo, Between meals changed. Time passing isn't
+            self.cookFor = cook
+            ahead = cook if cook is not None and cook.at > self.clock() else None
+            self.cookTask = loop.create_task(self._setCook(ahead, self.cookTask))
 
     async def _setReminder(self, reminder: Reminder | None, before: asyncio.Task | None) -> None:
         if before is not None:
@@ -185,6 +198,21 @@ class PhoneApp(AmbrosiaBase):
         except Exception as problem:  # tried again at the next refresh
             self.reminderSet = False
             self.log.problem("reminders", "The evening reminder couldn't be set.", type(problem).__name__)
+
+    async def _setCook(self, reminder: Reminder | None, before: asyncio.Task | None) -> None:
+        """Sets the cooking reminder, or cancels it when the next meal has none still ahead. One that went off
+        stays on the screen until the next meal changes, since it's only set again then."""
+        if before is not None:
+            await asyncio.wait([before])
+        try:
+            if reminder is None:
+                await self.services.notifier.cancelCook()
+            else:
+                await self.services.notifier.scheduleCook(round(reminder.at.timestamp() * 1000), cookTitle,
+                                                          reminder.body)
+        except Exception as problem:  # tried again at the next refresh
+            self.cookFor = False
+            self.log.problem("reminders", "The cooking reminder couldn't be set.", type(problem).__name__)
 
     # --- Signing in and out ------------------------------------------------------------------
 
@@ -218,11 +246,16 @@ class PhoneApp(AmbrosiaBase):
             await self.services.googleSignIn.clearSignInState()
         except Exception as problem:  # the account picker just won't show next time. Nothing depends on it
             self.log.problem("signIn", "Google's chosen account couldn't be forgotten.", type(problem).__name__)
-        self.remindersAllowed, self.reminderSet = False, False
-        try:
-            await self.services.notifier.cancelLeft()  # no reminder for an account that isn't signed in
-        except Exception as problem:
-            self.log.problem("reminders", "The evening reminder couldn't be stopped.", type(problem).__name__)
+        self.remindersAllowed, self.reminderSet, self.cookFor = False, False, False
+        for task in (self.reminderTask, self.cookTask):  # one being set right now mustn't set it again after this
+            if task is not None:
+                await asyncio.wait([task])
+        notifier = self.services.notifier
+        for cancel, which in ((notifier.cancelLeft, "evening"), (notifier.cancelCook, "cooking")):
+            try:
+                await cancel()  # no reminders for an account that isn't signed in
+            except Exception as problem:
+                self.log.problem("reminders", f"The {which} reminder couldn't be stopped.", type(problem).__name__)
         waiting = self.store.waiting().count
         self.log.info("signIn", "signed out")
         self.model.notice = (f"Signed out. {waiting} change(s) not sent yet stay on this phone until you sign in "
@@ -248,7 +281,7 @@ class PhoneApp(AmbrosiaBase):
             self.backupTask = asyncio.get_running_loop().create_task(self.backUpIfDue())
 
     async def backUpIfDue(self) -> None:
-        """The automatic backup (AM5.6): when Ambrosia's last backup (from any device) is 30+ days old, its own six
+        """The automatic backup (AM5.6): when Ambrosia's last backup (from any device) is 30+ days old, its own seven
         tables, deleted rows included, zipped to its own folder in your Google Drive, the last 3 kept, with the history
         file and its readable food.csv and days.csv. The first time, Google asks once whether Ambrosia may keep files
         in your Drive. A no or a failure is only logged, and it's tried again next time the app opens."""

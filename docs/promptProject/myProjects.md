@@ -34,13 +34,16 @@ Used to be called Gym Tracker, and Talos for a while.
 - An evening reminder at 20:00 of the kcal and protein left today.
 - **Targets** come from my gym project as a targets file, written to the brief `apps/diet/plans/targetsFormat.md`.
   A weekly **bulk or cut check** compares my Friday weigh-ins from Talon and suggests calorie changes.
-- Being built now: **Finish meal** on each meal, the next meal time (the finish plus the gap between meals from my
-  targets file) and a cooking reminder an hour before it.
+- **Finish meal** under today's meals with food stamps the time, with Undo, one finish per meal a day. The top of
+  Today says the **next meal**, the newest finish plus **Between meals** from my targets file, and the phone sends a
+  **cooking reminder** an hour before it, none from 22:00 to 07:00. Built for 0.4-alpha, not released yet.
 
 ### Where things are written down
 - `docs/plan.md`: the suite's rules and Talon's plan. `apps/diet/docs/plan.md`: Ambrosia's plan. Every decision
   gets an ID there (AM16.2 is Ambrosia's, the others have their own letters), and Claude Code reads these first.
 - `docs/setup.md`: release steps and the checks on my phone.
+- `apps/diet/GLOSSARY.md`: Ambrosia's own words, each with the words to avoid. `GLOSSARY-MAP.md` says which app has
+  which glossary (Talon gets one once a word of its own is settled).
 - **Cloud upgrades** are numbered SQL files I paste into Supabase myself. They can't be undone, so Claude Code
   treats them carefully.
 
@@ -71,6 +74,7 @@ this time.
 
 ## Names to use
 
-Talon, Ambrosia, the PC view, the phone, Today, Week, Targets, History, Backup, the day strip, the meal cards,
-Finish meal, Copy a meal, the protein shake, the water card, the bulk check (the cut check on a cut), the rest timer,
-the how-to, weigh-ins, the training plan or plan file, the targets file, the gym project, ⋮ → Problems.
+Talon, Ambrosia, the PC view, the phone, Today, Week, Targets, History, Backup, the day strip, the meal cards, Finish
+meal, the next meal, Between meals, the cooking reminder, the evening reminder, Copy a meal, the protein shake, the
+water card, the bulk check (the cut check on a cut), the rest timer, the how-to, weigh-ins, the training plan or plan
+file, the targets file, the gym project, ⋮ → Problems.

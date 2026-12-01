@@ -62,6 +62,7 @@ def exampleRow(tableName: str, userId: str = userA, updatedAt: dt.datetime = sta
                      "name": "Nutella", "brand": "Ferrero", "unit": "g", "kcal": 539.0, "proteinG": 6.3, "fatG": 30.9,
                      "carbsG": 57.5},
         "water": {"date": dt.date(2026, 10, 26), "ml": 1500},
+        "mealFinishes": {"date": dt.date(2026, 10, 26), "meal": "lunch", "finishedAt": updatedAt},
         "dietTargets": {"importedAt": updatedAt, "effectiveDate": dt.date(2026, 10, 26),
                         "targetsJson": {"format": "ambrosiaTargets", "name": "Bulk from 26 Oct"}},
         "targetChanges": {"checkDate": dt.date(2026, 12, 6), "fromDate": dt.date(2026, 12, 6),

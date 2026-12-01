@@ -1,5 +1,5 @@
 """A day as Today (and History's day editor) shows it (apps/diet/docs/plan.md 4a): what's left of the day's
-target, the five meals and water (with what adds itself, AM12.4)."""
+target, the five meals with their finish times (AM16) and water (with what adds itself, AM12.4)."""
 
 import datetime as dt
 from dataclasses import dataclass, field
@@ -49,11 +49,15 @@ class DayView:
     targetsLater: bool = False  # no targets on this day, but a targets file applies from a later day
     ahead: bool = False  # a day after today (the day strip, AM12.1): food yes, water not yet, like Talon's steps
     water: "DayWater | None" = None  # where the day's water comes from (AM12.4)
+    finishes: dict[str, dt.datetime] = field(default_factory=dict)  # meal -> its finish time (AM16)
+    canFinish: bool = False  # today: Finish meal and Undo on its meals (AM16.4). Other days only show the times
 
     @property
     def shownMeals(self) -> tuple[str, ...]:
-        """The meal cards to show (AM15.2): no Workout on a rest day, unless something is logged under it."""
-        return mealsOn(self.kind, "workout" if self.meals.get("workout") else None)
+        """The meal cards to show (AM15.2): no Workout on a rest day, unless something is logged under it or it was
+        finished (AM16.5)."""
+        keep = "workout" if self.meals.get("workout") or "workout" in self.finishes else None
+        return mealsOn(self.kind, keep)
 
     @property
     def leftKcal(self) -> float | None:

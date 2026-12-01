@@ -8,7 +8,7 @@ import json
 import pytest
 from ambrosiaStandIn import FakeFile, StandInApp, skPage
 
-from ambrosia.actions import waterRowId
+from ambrosia.actions import mealFinishRowId, waterRowId
 from ambrosia.rules.foods import foodRowId
 from usefulTestKit import FakeClock, userA
 
@@ -676,3 +676,146 @@ def testCopyingAMealThatsGoneIsRefused(clock):
     run(app.copyMeal(past))
     assert app.model.notice == "That meal is gone." and app.model.screen == "copy"
 
+
+
+# --- Finishing a meal and the next meal (AM16) ----------------------------------------------------
+
+def withBetweenMeals(clock, gapMin=180, rows=None, **options):
+    """An app with your targets file from 25 Oct holding Between meals (mealGapMin)."""
+    targets = {"id": "22222222-2222-2222-2222-222222222222", "deleted": False,
+               "importedAt": dt.datetime(2026, 10, 25, tzinfo=dt.UTC), "effectiveDate": dt.date(2026, 10, 25),
+               "targetsJson": targetsFile | {"mealGapMin": gapMin}}
+    return makeApp(clock, rows={"dietTargets": [targets], **(rows or {})}, **options)
+
+
+def logNutella(app, meal, date=None):
+    app.openAdd(meal, date)
+    run(app.useBarcode("3017620422003"))
+    run(app.saveAmount("grams", 30, meal))
+
+
+def testFinishingAMealStampsNowAndShowsTheNextMeal(clock):
+    """Finish meal on lunch at 11:00 (the stand-in's clock is UTC) with 3 h between meals: the next meal at 14:00
+    and its cooking reminder at 13:00, in one row with its ID from the day and the meal."""
+    app = withBetweenMeals(clock)
+    logNutella(app, "lunch")
+    assert app.model.nextMeal == "" and app.model.today.canFinish  # nothing finished yet
+    run(app.finishMeal(monday, "lunch"))
+    [row] = live(app, "mealFinishes")
+    assert row["id"] == mealFinishRowId(userA, monday, "lunch")
+    assert (row["date"], row["meal"], row["finishedAt"]) == (monday, "lunch", clock())
+    assert app.model.today.finishes == {"lunch": clock()}
+    assert app.model.nextMeal == "Next meal 14:00, cooking reminder 13:00"
+
+
+def testUndoTakesTheFinishBackAndTheNextMealCountsFromTheOneBefore(clock):
+    """AM16.4: Undo deletes the finish, so the next meal counts from breakfast's again. Finished after it, lunch gets
+    the same row back with the new time."""
+    app = withBetweenMeals(clock)
+    breakfastAt = clock()
+    logNutella(app, "breakfast")
+    run(app.finishMeal(monday, "breakfast"))
+    clock.advance(hours=2)
+    logNutella(app, "lunch")
+    run(app.finishMeal(monday, "lunch"))
+    assert app.model.nextMeal == "Next meal 16:00, cooking reminder 15:00"
+    run(app.undoFinish(monday, "lunch"))
+    assert app.model.today.finishes == {"breakfast": breakfastAt}
+    assert app.model.nextMeal == "Next meal 14:00, cooking reminder 13:00"
+    clock.advance(minutes=5)
+    run(app.finishMeal(monday, "lunch"))
+    [lunch] = [row for row in app.rows["mealFinishes"].values() if row["meal"] == "lunch"]
+    assert not lunch["deleted"] and lunch["finishedAt"] == clock()
+    assert app.model.nextMeal == "Next meal 16:05, cooking reminder 15:05"
+
+
+def testAMealHasOneFinishADay(clock):
+    """AM16.4: finishing Snacks again (from the phone and the PC view, say) moves the time on the same row. The next
+    day's Snacks are a row of their own."""
+    app = withBetweenMeals(clock)
+    run(app.actions.finishMeal(monday, "snacks"))
+    clock.advance(hours=5)
+    run(app.actions.finishMeal(monday, "snacks"))
+    [row] = live(app, "mealFinishes")
+    assert row["finishedAt"] == clock()
+    clock.advance(days=1)
+    run(app.actions.finishMeal(monday + dt.timedelta(days=1), "snacks"))
+    assert len(live(app, "mealFinishes")) == 2
+
+
+def testACardFromBeforeMidnightFinishesNothing(clock):
+    """Finish meal on Monday's card tapped after midnight saves nothing and shows Tuesday."""
+    app = withBetweenMeals(clock)
+    logNutella(app, "dinner")
+    clock.advance(days=1)
+    run(app.finishMeal(monday, "dinner"))
+    run(app.undoFinish(monday, "dinner"))
+    assert "mealFinishes" not in app.rows
+    assert app.model.notice == "It's a new day: only today's meals can be finished."
+    assert app.model.today.date == monday + dt.timedelta(days=1)
+
+
+def testWithoutBetweenMealsFinishingStillWorksWithNoNextMeal(clock):
+    """AM16.5: a targets file without mealGapMin, or none at all, has no next meal, and Finish meal still saves."""
+    app = makeApp(clock)
+    logNutella(app, "lunch")
+    run(app.finishMeal(monday, "lunch"))
+    assert app.model.today.finishes == {"lunch": clock()} and app.model.nextMeal == ""
+
+
+def testTheNextMealStaysUntilMidnightOnceItsTimeHasPassed(clock):
+    app = withBetweenMeals(clock)
+    logNutella(app, "lunch")
+    run(app.finishMeal(monday, "lunch"))  # 11:00, the next meal at 14:00
+    clock.advance(hours=12, minutes=59)  # 23:59
+    app.refresh()
+    assert app.model.nextMeal == "Next meal 14:00, cooking reminder 13:00"
+    clock.advance(minutes=2)  # 00:01 on Tuesday
+    app.refresh()
+    assert app.model.nextMeal == ""
+
+
+def testAReminderThatWouldGoOffAtNightIsLeftOut(clock):
+    """AM16.5: dinner finished at 20:30 with 3 h between meals: the reminder would be 22:30."""
+    clock.advance(hours=9, minutes=30)
+    app = withBetweenMeals(clock)
+    run(app.finishMeal(monday, "dinner"))
+    assert app.model.nextMeal == "Next meal 23:30, no cooking reminder at night"
+
+
+def testOtherDaysShowTheirFinishTimesButCantBeFinished(clock):
+    """AM16.4: the strip's Monday seen on Tuesday, and Monday in History, have lunch's finish time to look at.
+    Finish meal and Undo are for today's meals only."""
+    app = withBetweenMeals(clock)
+    finishedAt = clock()
+    logNutella(app, "lunch")
+    run(app.finishMeal(monday, "lunch"))
+    clock.advance(days=1)
+    app.refresh()
+    assert app.model.today.canFinish and app.model.today.finishes == {}
+    app.showDay(monday)
+    assert app.model.dayView.finishes == {"lunch": finishedAt} and not app.model.dayView.canFinish
+    app.showDay(monday + dt.timedelta(days=2))
+    assert not app.model.dayView.canFinish  # a day ahead
+    app.openHistory()
+    app.editDay(monday)
+    assert app.model.historyDay.finishes == {"lunch": finishedAt} and not app.model.historyDay.canFinish
+    app.editDay(monday + dt.timedelta(days=1))
+    assert app.model.historyDay.canFinish  # today, opened in History
+
+
+def testAFinishedWorkoutMealKeepsItsCardOnARestDay(clock):
+    """AM16.5: a day that turns into a rest day (the flex day before Talon has anything done there) keeps a
+    finished Workout meal's card, like one with food in it."""
+    workout, rest, flex = {"exercises": []}, {"restDay": True}, {"makeUp": ["monday"]}
+    app = makeApp(clock, rows={"plans": [plansRow([workout] * 5 + [flex, rest])]})
+    saturday = monday + dt.timedelta(days=5)
+    assert "workout" not in app.state.dayView(saturday, monday).shownMeals
+    run(app.actions.finishMeal(saturday, "workout"))
+    assert app.state.dayView(saturday, monday).shownMeals[0] == "workout"
+
+
+def testFinishingAMealThatIsntOneIsRefused(clock):
+    app = makeApp(clock)
+    run(app.finishMeal(monday, "brunch"))
+    assert app.model.notice == "That isn't one of the day's meals." and "mealFinishes" not in app.rows

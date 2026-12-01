@@ -404,11 +404,11 @@ def testAmbrosiaAndTalonShareOneCloud(cloud, tmp_path):
     weight = talon.save("bodyWeight", exampleRow("bodyWeight", updatedAt=now, weighedAt=weighedAt))
     talon.save("dailySteps", exampleRow("dailySteps", updatedAt=now))
     food = ambrosia.save("foods", exampleRow("foods", updatedAt=now))
-    for name in ("foodLogs", "water", "dietTargets", "targetChanges", "dietBackups"):
+    for name in ("foodLogs", "mealFinishes", "water", "dietTargets", "targetChanges", "dietBackups"):
         ambrosia.save(name, exampleRow(name, updatedAt=now))
     assert run(talonSync.runRound()).status == "done"
     outcome = run(ambrosiaSync.runRound())
-    assert (outcome.status, outcome.sent) == ("done", 6)
+    assert (outcome.status, outcome.sent) == ("done", 7)
     assert run(talonSync.runRound()).status == "done"
 
     assert ambrosia.row("plans", plan["id"])["planJson"] == plan["planJson"]

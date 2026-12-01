@@ -25,6 +25,7 @@ from ambrosia.rules.foods import (
     mealsToCopy,
     searchYourFoods,
 )
+from ambrosia.rules.nextMeal import NextMeal, nextMeal, nextMealText, showsOn
 from ambrosia.rules.shake import ShakeValues, isShake, loggedProtein, placeholder, shakeFoodId, shakeValues
 from ambrosia.rules.targets import FileCheck, readTargetsFile, targetsFromJson
 from ambrosia.rules.week import mondayOf
@@ -45,6 +46,7 @@ class AmbrosiaBase:
     """The shared part of both controllers."""
 
     mode = "phone"  # or "pc": the PC view has no scanner and no packaged-food search by name (AM5.2)
+    zone: dt.tzinfo | None = None  # the clock finish times and the next meal are shown on. None: this device's own
     menuItems: tuple[str, ...] = ("history", "importTargets", "problems", "signOut")  # the ⋮ menu (4a)
 
     def __init__(self, config: dict[str, str], services: Any, log: AppLog, clock: Callable[[], dt.datetime],
@@ -131,6 +133,8 @@ class AmbrosiaBase:
         monday = mondayOf(today) - dt.timedelta(weeks=self.model.weekOffset)
         self.model.week = self.state.weekView(monday, today)
         self.model.targets = self.state.targetsView(today)
+        meal = self.nextMealNow()
+        self.model.nextMeal = nextMealText(meal, self.zone) if showsOn(meal, self.clock(), self.zone) else ""
         lastLogs = {}
         for log in sorted(self.state.logs, key=lambda log: log.loggedAt):
             lastLogs[log.foodId] = log
@@ -502,6 +506,32 @@ class AmbrosiaBase:
             return
         self.model.label = None
         self.pick(saved, draft.weighedG)
+
+    # --- Finishing a meal (AM16) --------------------------------------------------------------
+
+    def nextMealNow(self) -> NextMeal | None:
+        """The next meal: the newest finish time plus Between meals from the targets in effect today. None without
+        either."""
+        gap = self.model.targets.mealGapMin if self.model.targets is not None else None
+        return nextMeal(self.state.newestFinish(), gap, self.zone)
+
+    async def finishMeal(self, date: dt.date, meal: str) -> None:
+        """Finish meal on one of today's meals: now is its finish time. A card drawn before midnight and tapped after
+        it saves nothing, and today's meals show instead."""
+        if self._stillToday(date):
+            await self._act(self.actions.finishMeal(date, meal))
+
+    async def undoFinish(self, date: dt.date, meal: str) -> None:
+        """Undo beside Finished 12:10, on today's meals only (AM16.4)."""
+        if self._stillToday(date):
+            await self._act(self.actions.undoFinish(date, meal))
+
+    def _stillToday(self, date: dt.date) -> bool:
+        if date == self.localToday():
+            return True
+        self.model.notice = "It's a new day: only today's meals can be finished."
+        self.refresh()
+        return False
 
     # --- Water, and changing what's logged ---------------------------------------------------
 

@@ -280,7 +280,7 @@ def testNotNowStaysOnThisPhone(phone, cloud):
 # --- The automatic backup (AM5.6) ---------------------------------------------------------------
 
 def testTheFirstSyncOfAStartBacksUpToAmbrosiasOwnFolder(phone, cloud):
-    """Every 30 days: Ambrosia's six tables to its own Drive folder, beside its history file with food.csv and
+    """Every 30 days: Ambrosia's seven tables to its own Drive folder, beside its history file with food.csv and
     days.csv, recorded in dietBackups. Talon's backups table stays Talon's."""
     noBackupYet(cloud)
     bulk(cloud)
@@ -293,7 +293,8 @@ def testTheFirstSyncOfAStartBacksUpToAmbrosiasOwnFolder(phone, cloud):
     [backup] = phone.drive.zips("Ambrosia-backup-")
     manifest, tables = readBackupZip(backup["content"])
     assert manifest["appName"] == "Ambrosia" and manifest["schemaVersion"] == appSchema and manifest["madeBy"] == "phone"
-    assert set(tables) == {"foods", "foodLogs", "water", "dietTargets", "targetChanges", "dietBackups"}
+    assert set(tables) == {"foods", "foodLogs", "mealFinishes", "water", "dietTargets", "targetChanges",
+                           "dietBackups"}
     assert len(tables["foodLogs"]) == 1 and len(tables["dietTargets"]) == 1
     [history] = phone.drive.history("Ambrosia-history.zip")
     import io
@@ -361,7 +362,7 @@ def testTalonsWorkoutsComeDownAndAddTheirWaterButNeverGoUp(phone, cloud):
 
 def testAPhoneOnAmbrosia01GetsTalonsWorkoutsAfterTheUpdate(phone, cloud, tmp_path):
     """Step 4 adds the copy of Talon's workouts to a phone database from 0.1 (schema 3), keeping what's there, and
-    the next sync brings every workout, since that table has never been fetched. Step 5 runs after it."""
+    the next sync brings every workout, since that table has never been fetched. Steps 5 and 6 run after it."""
     import sqlite3
 
     from ambrosiaStandIn import workoutInCloud
@@ -379,6 +380,7 @@ def testAPhoneOnAmbrosia01GetsTalonsWorkoutsAfterTheUpdate(phone, cloud, tmp_pat
     database.execute('drop table "sessions"')  # as 0.1 left it: three steps, no copy of Talon's workouts
     database.execute("delete from \"syncState\" where \"tableName\" = 'sessions'")
     database.execute('alter table "foods" drop column "fineliId"')  # and no Fineli number (step 5)
+    database.execute('drop table "mealFinishes"')  # and no finish times (step 6)
     database.execute("pragma user_version = 3")
     database.commit()
     database.close()
@@ -386,7 +388,7 @@ def testAPhoneOnAmbrosia01GetsTalonsWorkoutsAfterTheUpdate(phone, cloud, tmp_pat
     phone.loop = asyncio.new_event_loop()
     useLoop(phone.loop)
     app = phone.restart()
-    assert runPhoneSteps(path, phoneSteps) == 0  # steps 4 and 5 ran at the start
+    assert runPhoneSteps(path, phoneSteps) == 0  # steps 4 to 6 ran at the start
     app.syncLoop.stop()
     phone.run(app.syncNow())
     assert app.model.today.waterMl == 1550 and app.state.water[sixthDec] == 250
@@ -408,6 +410,7 @@ def testAPhoneOnAmbrosia02KeepsItsFoodsAndTakesFinelisNumber(phone, cloud, tmp_p
     path = str(tmp_path / databaseName)
     database = sqlite3.connect(path)
     database.execute('alter table "foods" drop column "fineliId"')  # as 0.2 left it
+    database.execute('drop table "mealFinishes"')
     database.execute("pragma user_version = 4")
     database.commit()
     database.close()
@@ -424,17 +427,47 @@ def testAPhoneOnAmbrosia02KeepsItsFoodsAndTakesFinelisNumber(phone, cloud, tmp_p
     assert (row["source"], row["fineliId"], row["name"]) == ("fineli", egg.fineliId, "Egg without shell")
 
 
+def testAPhoneOnAmbrosia03GetsTheFinishTimesAfterTheUpdate(phone, cloud, tmp_path):
+    """Step 6 gives a phone database from 0.3 (schema 5) the finish times' table (AM16), keeping what's there, and
+    the next sync brings a meal finished in the PC view, since that table has never been fetched."""
+    import sqlite3
+
+    from ambrosia.phoneApp import databaseName
+
+    signedIn(phone)
+    app = phone.app
+    phone.run(app.actions.logFood(sixthDec, "breakfast", oats, "grams", 80))
+    phone.run(app.syncNow())
+    phone.close()
+    path = str(tmp_path / databaseName)
+    database = sqlite3.connect(path)
+    database.execute('drop table "mealFinishes"')  # as 0.3 left it
+    database.execute("pragma user_version = 5")
+    database.commit()
+    database.close()
+    finishedAt = dt.datetime(2026, 12, 6, 9, 40, tzinfo=dt.UTC)
+    inCloud(cloud, "mealFinishes", date=sixthDec, meal="breakfast", finishedAt=finishedAt)
+    phone.loop = asyncio.new_event_loop()
+    useLoop(phone.loop)
+    app = phone.restart()
+    app.syncLoop.stop()
+    assert len(app.state.logs) == 1  # the food from before the update is still there
+    phone.run(app.syncNow())
+    assert app.state.finishes == {(sixthDec, "breakfast"): finishedAt}
+
+
 # --- The evening reminder (AM14.3) --------------------------------------------------------------
 
 def settled(phone: Phone):
     """Lets the reminder's work beside the app finish, then what the phone's notifications were asked."""
     app = phone.app
-    for name in ("remindersTask", "reminderTask"):
+    for name in ("remindersTask", "reminderTask", "cookTask"):
         task = getattr(app, name, None)
         if task is not None:
             phone.run(asyncio.wait([task]))
-    if app.reminderTask is not None:  # one the permission's answer started
-        phone.run(asyncio.wait([app.reminderTask]))
+    for task in (app.reminderTask, app.cookTask):  # ones the permission's answer started
+        if task is not None:
+            phone.run(asyncio.wait([task]))
     return phone.services.notifier
 
 
@@ -489,8 +522,9 @@ def testNoReminderWithoutPermissionAndNoneAfterSigningOut(phone, cloud):
     notifier = settled(phone)
     assert notifier.asked == 1 and notifier.left == []
     phone.run(phone.app.actions.logFood(sixthDec, "lunch", oats, "grams", 100))
+    phone.run(phone.app.finishMeal(sixthDec, "lunch"))
     settled(phone)
-    assert notifier.left == []
+    assert notifier.left == [] and notifier.cook == []
     notifier.allowed = True
     app = phone.restart()
     app.syncLoop.stop()
@@ -498,4 +532,122 @@ def testNoReminderWithoutPermissionAndNoneAfterSigningOut(phone, cloud):
     assert notifier.left and notifier.left[-1] is not None
     phone.run(app.signOut())
     assert notifier.left[-1] is None  # an account that isn't signed in gets no reminder
+
+
+# --- The cooking reminder (AM16) ----------------------------------------------------------------
+
+def millis(moment: dt.datetime) -> int:
+    return round(moment.timestamp() * 1000)
+
+
+def sixthAt(hour: int, minute: int = 0) -> dt.datetime:
+    return dt.datetime(2026, 12, 6, hour, minute, tzinfo=dt.UTC)
+
+
+def testFinishingAMealSetsTheCookingReminderAnHourBeforeTheNextMeal(phone, cloud, clock):
+    """Lunch finished at 11:00 with 3 h between meals (the example file's): the reminder at 13:00 saying the next meal
+    is at 14:00. A refresh with nothing new leaves it alone, and so does its time passing, so one that went off
+    stays on the screen."""
+    bulk(cloud)
+    signedIn(phone)
+    app = phone.app
+    notifier = settled(phone)
+    assert notifier.cook == [None]  # nothing finished yet: any old one is cancelled at the start
+    phone.run(app.actions.logFood(sixthDec, "lunch", oats, "grams", 100))
+    phone.run(app.finishMeal(sixthDec, "lunch"))
+    settled(phone)
+    assert notifier.cook[-1] == (millis(sixthAt(13)), "Start cooking", "Your next meal is at 14:00.")
+    assert "Next meal 14:00, cooking reminder 13:00" in phone.texts()
+    count = len(notifier.cook)
+    app.refresh()
+    clock.advance(hours=2, minutes=30)  # 13:30: it has gone off
+    app.refresh()
+    settled(phone)
+    assert len(notifier.cook) == count
+
+
+def testUndoAndANewFinishMoveTheCookingReminder(phone, cloud, clock):
+    """Finishing lunch an hour after breakfast moves it to 14:00. Undo on lunch brings breakfast's 13:00 back, while
+    that's still ahead, and with nothing finished there's none."""
+    bulk(cloud)
+    signedIn(phone)
+    app = phone.app
+    notifier = settled(phone)
+    phone.run(app.finishMeal(sixthDec, "breakfast"))
+    clock.advance(hours=1)
+    phone.run(app.finishMeal(sixthDec, "lunch"))
+    settled(phone)
+    assert notifier.cook[-1] == (millis(sixthAt(14)), "Start cooking", "Your next meal is at 15:00.")
+    phone.run(app.undoFinish(sixthDec, "lunch"))
+    settled(phone)
+    assert notifier.cook[-1] == (millis(sixthAt(13)), "Start cooking", "Your next meal is at 14:00.")
+    phone.run(app.undoFinish(sixthDec, "breakfast"))
+    settled(phone)
+    assert notifier.cook[-1] is None
+
+
+def testAnUndoBackToAReminderThatsPastCancelsIt(phone, cloud, clock):
+    """Breakfast finished at 11:00 (its reminder 13:00), lunch at 13:30, then lunch taken back at 13:40: breakfast's
+    reminder has gone, so none is set."""
+    bulk(cloud)
+    signedIn(phone)
+    app = phone.app
+    notifier = settled(phone)
+    phone.run(app.finishMeal(sixthDec, "breakfast"))
+    clock.advance(hours=2, minutes=30)
+    phone.run(app.finishMeal(sixthDec, "lunch"))
+    clock.advance(minutes=10)
+    phone.run(app.undoFinish(sixthDec, "lunch"))
+    settled(phone)
+    assert notifier.cook[-1] is None
+
+
+def testAMealFinishedInThePcViewMovesThePhonesReminderAtTheNextSync(phone, cloud, clock):
+    """The finish syncs (ADR 0001), and the phone sets its reminder from it the next time it syncs."""
+    bulk(cloud)
+    signedIn(phone)
+    app = phone.app
+    notifier = settled(phone)
+    inCloud(cloud, "mealFinishes", date=sixthDec, meal="lunch", finishedAt=clock())
+    phone.run(app.syncNow())
+    settled(phone)
+    assert notifier.cook[-1] == (millis(sixthAt(13)), "Start cooking", "Your next meal is at 14:00.")
+    assert app.model.today.finishes == {"lunch": clock()}
+
+
+def testAFinishSyncsToTheCloud(phone, cloud):
+    bulk(cloud)
+    signedIn(phone)
+    app = phone.app
+    phone.run(app.finishMeal(sixthDec, "dinner"))
+    phone.run(app.syncNow())
+    [row] = cloud.rows["mealFinishes"].values()
+    assert (row["meal"], row["date"], row["deleted"]) == ("dinner", "2026-12-06", False)
+    phone.run(app.undoFinish(sixthDec, "dinner"))
+    phone.run(app.syncNow())
+    assert list(cloud.rows["mealFinishes"].values())[0]["deleted"] is True
+
+
+def testNoCookingReminderAtNight(phone, cloud, clock):
+    """AM16.5: dinner finished at 20:30, so the reminder would be 22:30: none, and Today says so."""
+    bulk(cloud)
+    signedIn(phone)
+    app = phone.app
+    notifier = settled(phone)
+    clock.advance(hours=9, minutes=30)
+    phone.run(app.finishMeal(sixthDec, "dinner"))
+    settled(phone)
+    assert notifier.cook[-1] is None
+    assert "Next meal 23:30, no cooking reminder at night" in phone.texts()
+
+
+def testSigningOutStopsTheCookingReminder(phone, cloud):
+    bulk(cloud)
+    signedIn(phone)
+    app = phone.app
+    phone.run(app.finishMeal(sixthDec, "lunch"))
+    notifier = settled(phone)
+    assert notifier.cook[-1] is not None
+    phone.run(app.signOut())
+    assert notifier.cook[-1] is None
 

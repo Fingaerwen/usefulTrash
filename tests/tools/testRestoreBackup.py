@@ -46,12 +46,12 @@ def testSomethingElsesZipIsRefused():
 
 
 def testAnAmbrosiaBackupRestoresAmbrosiasOwnTables():
-    """AM5.6: its manifest names Ambrosia, so its six tables are the ones restored."""
+    """AM5.6: its manifest names Ambrosia, so its seven tables are the ones restored."""
     rows = {table.name: [exampleRow(table.name, userId=userA)] for table in dietTables}
     sql = restoreBackup.restoreSql(makeBackupZip(rows, dietTables, 3, moment, "phone", appName="Ambrosia"))
     assert sql.startswith("-- Restore of an Ambrosia backup made 2026-10-24")
     assert all(f'insert into public."{table.name}"' in sql for table in dietTables)
-    assert "done: 6 rows from the backup" in sql
+    assert "done: 7 rows from the backup" in sql
 
 
 def testADoctoredManifestCantAddSqlThroughTheFirstLine():

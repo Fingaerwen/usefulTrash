@@ -218,8 +218,10 @@ class StandInApp(AmbrosiaBase):
     """The controller over rows kept in memory."""
 
     def __init__(self, userId: str, clock, localToday, mode: str = "phone", products: dict | None = None,
-                 rows: dict[str, list[dict[str, Any]]] | None = None, shopPages: dict[str, str] | None = None):
+                 rows: dict[str, list[dict[str, Any]]] | None = None, shopPages: dict[str, str] | None = None,
+                 zone: dt.tzinfo | None = dt.UTC):
         self.mode = mode
+        self.zone = zone  # its days are the clock's UTC dates (localDay), so its times are UTC too
         self.net = FakeOpenFoodFacts(products)
         self.shop = FakeSKaupat(shopPages)
         super().__init__(config, Services(), AppLog(None, clock), clock, localToday,

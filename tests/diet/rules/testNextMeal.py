@@ -3,7 +3,16 @@
 import datetime as dt
 from zoneinfo import ZoneInfo
 
-from ambrosia.rules.nextMeal import NextMeal, clockText, cookingReminder, gapText, isQuiet, nextMeal, showsOn
+from ambrosia.rules.nextMeal import (
+    NextMeal,
+    clockText,
+    cookingReminder,
+    gapText,
+    isQuiet,
+    nextMeal,
+    nextMealText,
+    showsOn,
+)
 from ambrosia.rules.reminder import Reminder
 
 helsinki = ZoneInfo("Europe/Helsinki")
@@ -17,20 +26,22 @@ def testThePastesExample():
     """Finished at 12:10 with a 3 h gap: the next meal at 15:10, the reminder at 14:10."""
     meal = nextMeal(at(1, 12, 10), 180, helsinki)
     assert meal == NextMeal(at(1, 12, 10), at(1, 15, 10), at(1, 14, 10), quiet=False)
-    assert cookingReminder(at(1, 12, 10), helsinki, meal) == Reminder(at(1, 14, 10), "Your next meal is at 15:10.")
+    assert cookingReminder(meal, helsinki) == Reminder(at(1, 14, 10), "Your next meal is at 15:10.")
+    assert nextMealText(meal, helsinki) == "Next meal 15:10, cooking reminder 14:10"
 
 
 def testWithoutAFinishOrAGapThereIsNone():
     assert nextMeal(None, 180, helsinki) is None
     assert nextMeal(at(1, 12, 10), None, helsinki) is None
-    assert cookingReminder(at(1, 12), helsinki, None) is None
+    assert cookingReminder(None, helsinki) is None
 
 
 def testOvernightThereIsNoReminder():
     """From 22:00 up to 07:00 (your choice): the next meal still counts, only the reminder is left out."""
     late = nextMeal(at(1, 22, 30), 180, helsinki)  # next meal 01:30, the reminder would be 00:30
     assert late.at == at(2, 1, 30) and late.reminderAt is None and late.quiet
-    assert cookingReminder(at(1, 22, 30), helsinki, late) is None
+    assert cookingReminder(late, helsinki) is None
+    assert nextMealText(late, helsinki) == "Next meal 01:30, no cooking reminder at night"
     assert nextMeal(at(1, 20), 180, helsinki).reminderAt is None  # 22:00 itself is quiet
     assert nextMeal(at(1, 19, 59), 180, helsinki).reminderAt == at(1, 21, 59)
     assert nextMeal(at(2, 5), 180, helsinki).reminderAt == at(2, 7)  # 07:00 itself rings
@@ -45,18 +56,23 @@ def testQuietHoursAreOnTheLocalClock():
 
 
 def testAGapOfAnHourOrLessHasNoReminder():
-    """The reminder would go off at or before the finish itself."""
+    """The reminder would go off at or before the finish itself, so the line has the next meal alone (AM16.5), at
+    night too, since it isn't the night that leaves it out."""
     assert nextMeal(at(1, 12), 60, helsinki).reminderAt is None
     assert nextMeal(at(1, 12), 30, helsinki).reminderAt is None
     assert nextMeal(at(1, 12), 61, helsinki).reminderAt == at(1, 12, 1)
     assert not nextMeal(at(1, 12), 60, helsinki).quiet
+    assert nextMealText(nextMeal(at(1, 12, 10), 30, helsinki), helsinki) == "Next meal 12:40"
+    late = nextMeal(at(1, 23), 45, helsinki)
+    assert not late.quiet and nextMealText(late, helsinki) == "Next meal 23:45"
 
 
-def testAReminderAlreadyPastIsNotSet():
+def testTheReminderStaysTheSameOnceItsTimeHasPassed():
+    """The next meal's reminder doesn't change as time passes, so the phone only sets it again when the next meal
+    changes, and one that went off isn't taken away by a refresh."""
     meal = nextMeal(at(1, 12, 10), 180, helsinki)
-    assert cookingReminder(at(1, 14, 9), helsinki, meal) is not None
-    assert cookingReminder(at(1, 14, 10), helsinki, meal) is None
-    assert cookingReminder(at(1, 16), helsinki, meal) is None
+    assert cookingReminder(meal, helsinki) == cookingReminder(nextMeal(at(1, 12, 10), 180, helsinki), helsinki)
+    assert cookingReminder(meal, helsinki).at == at(1, 14, 10)
 
 
 def testAcrossSummerTimeTheGapIsRealTime():

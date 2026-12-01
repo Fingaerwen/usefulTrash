@@ -1,6 +1,6 @@
 """Ambrosia's tables (apps/diet/docs/plan.md 4e) and the cloud upgrade it's built for (plan 14c).
 
-Its own six tables, and four of Talon's it reads but never writes: the plans (training and rest days, AM3.2),
+Its own seven tables, and four of Talon's it reads but never writes: the plans (training and rest days, AM3.2),
 the workouts and the exercises you logged (whether you trained, and the water a finished workout adds, AM12.4)
 and your weigh-ins (the bulk check). A test runs the cloud scripts
 in a local Postgres and checks these definitions match the real tables exactly. Rows are plain dicts, with the
@@ -52,6 +52,11 @@ foodLogs = table(
     Column("carbsG", "numeric(5,2)"),
 )
 
+# When you tapped Finish meal on a meal (AM16, upgrade 006): at most one per meal a day, its ID worked out from the
+# day and the meal, so the phone and the PC view finishing the same meal make one row. Undo deletes it.
+mealFinishes = table("mealFinishes", Column("date", "date"), Column("meal", "text"), Column("finishedAt", moment),
+                     dayKey=("date", "meal"))
+
 # A day's water: its total, one row per day (two devices adding at once keep the newer total).
 water = table("water", Column("date", "date"), Column("ml", "integer"), dayKey=("date",))
 
@@ -87,7 +92,7 @@ targetChanges = table(
 # backup is due from the newest row in backups.
 dietBackups = Table("dietBackups", backups.columns)
 
-dietTables = (foods, foodLogs, water, dietTargets, targetChanges, dietBackups)
+dietTables = (foods, foodLogs, mealFinishes, water, dietTargets, targetChanges, dietBackups)
 talonTables = (plans, sessions, exerciseLogs, bodyWeight)  # read, never written (4e, AM12.4)
 appTables = dietTables + talonTables  # everything this app syncs
 tablesByName = {table.name: table for table in appTables}

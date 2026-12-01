@@ -33,7 +33,8 @@ postgresImage = (
 )
 
 syncedTables = ["plans", "sessions", "exerciseLogs", "bodyWeight", "dailySteps", "backups", "exerciseWeights",
-                "exerciseSteps", "deloads", "foods", "foodLogs", "water", "dietTargets", "targetChanges", "dietBackups"]
+                "exerciseSteps", "deloads", "foods", "foodLogs", "mealFinishes", "water", "dietTargets", "targetChanges",
+                "dietBackups"]
 # Both apps' tables, each once (they share plans, exerciseLogs and bodyWeight)
 appTables = tuple({table.name: table for table in (*gymTables, *dietTables)}.values())
 userA = str(uuid.UUID(int=1))
@@ -150,6 +151,7 @@ def newRow(table: str, userId: str = userA, updatedAt: str = "now()", **columns)
                      "portion": "'grams'", "grams": "30", "name": "'Nutella'", "unit": "'g'", "kcal": "539",
                      "proteinG": "6.3", "fatG": "30.9", "carbsG": "57.5"},
         "water": {"date": "'2026-10-26'", "ml": "1500"},
+        "mealFinishes": {"date": "'2026-12-02'", "meal": "'lunch'", "finishedAt": "now()"},
         "dietTargets": {"importedAt": "now()", "effectiveDate": "'2026-10-26'",
                         "targetsJson": "'{\"format\": \"ambrosiaTargets\"}'"},
         "targetChanges": {"checkDate": "'2026-12-06'", "fromDate": "'2026-12-06'", "targetsImportId": f"'{uuid.uuid4()}'",
@@ -437,6 +439,7 @@ def testARowsIdNeverChanges(database):
     ("dailySteps", {}),
     ("water", {}),
     ("targetChanges", {}),  # one change per check Sunday (4e)
+    ("mealFinishes", {}),  # one finish per meal a day (AM16.4)
 ])
 def testOneRowPerDay(database, table, sameDayColumns):
     """DT1.1 / DT2.1 / CA1.1, and Ambrosia's water and changes: a second row for the same day (with a different id)
@@ -456,6 +459,13 @@ def testEveryChangeSetInTheAppIsItsOwnRow(database, table):
 def testTwoExercisesOnTheSameDayAreFine(database):
     database.ok(newRow("exerciseLogs", exerciseId="'benchPress'"), asUser=userA)
     database.ok(newRow("exerciseLogs", exerciseId="'dips'"), asUser=userA)
+
+
+def testEveryMealOfADayCanBeFinished(database):
+    """AM16.4: one finish per meal a day, so the day's five meals each have their own."""
+    for meal in ("workout", "breakfast", "lunch", "dinner", "snacks"):
+        database.ok(newRow("mealFinishes", meal=f"'{meal}'"), asUser=userA)
+    assert database.ok('select count(*) from public."mealFinishes";') == ["5"]
 
 
 # --- Every table has the same protection (so none was forgotten) -------------------------------
@@ -537,6 +547,7 @@ def testTheAppsAreBuiltForTheLatestUpgrade(database):
     ("targetChanges", {"macro": "'protein'"}),
     ("targetChanges", {"blockWeighIns": "0"}),
     ("dietBackups", {"madeBy": "'tablet'"}),
+    ("mealFinishes", {"meal": "'brunch'"}),  # upgrade 006's finish times take the five meals only (AM16)
     ("dailySteps", {"totalKcal": "-1"}),  # upgrade 004's calories from Health Connect (HC1.1)
     ("dailySteps", {"totalKcal": "30001"}),
 ])
@@ -599,7 +610,7 @@ def testARestoreKeepsNewerEditsUnlessTheBackupWins(database):
 
 
 def testAnAmbrosiaBackupRestoresIntoItsTables(database):
-    """AM5.6: Ambrosia's backup holds its own six tables, and they come back exactly, JSON and decimals included."""
+    """AM5.6: Ambrosia's backup holds its own seven tables, and they come back exactly, JSON and decimals included."""
     import datetime as dt
 
     import restoreBackup
@@ -610,7 +621,7 @@ def testAnAmbrosiaBackupRestoresIntoItsTables(database):
     moment = dt.datetime(2026, 10, 26, 17, 0, 0, 123456, tzinfo=dt.UTC)  # in the past: the cloud refuses the future
     rows = {table.name: [exampleRow(table.name, userId=userA, updatedAt=moment)] for table in dietTables}
     content = makeBackupZip(rows, dietTables, dietSchema, moment, "phone", appName="Ambrosia")
-    assert database.ok(restoreBackup.restoreSql(content))[-1] == "done: 6 rows from the backup"
+    assert database.ok(restoreBackup.restoreSql(content))[-1] == "done: 7 rows from the backup"
     assert database.ok("""select "targetsJson"->>'name', "effectiveDate" from public."dietTargets";""") == [
         "Bulk from 26 Oct|2026-10-26"]
     assert database.ok('select "proteinG", "portionCount", "grams" from public."foodLogs";') == ["6.30|2.00|30.0"]

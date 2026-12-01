@@ -324,7 +324,7 @@ Every synced row has `id` (UUID), `userId`, `updatedAt` (when the edit was made,
 | `exerciseWeights` (gym) | weight set in the app (upgrade 002) | `exerciseId`, `weekday` (0 = Monday), `weightKg`, `fromDate` (WD2.1, WD3.7, WD3.11) |
 | `exerciseSteps` (gym) | weight step set in the app (upgrade 002) | `exerciseId`, `incrementKg`, `fromDate` (WD2.1, WD3.11) |
 | `deloads` (gym) | deload started by hand (upgrade 002) | `startDate`. Stopping one deletes it (WD2.4) |
-| Ambrosia's tables (upgrade 003) | | `foods`, `foodLogs`, `water`, `dietTargets`, `targetChanges`, `dietBackups`: see `apps/diet/docs/plan.md` 4e |
+| Ambrosia's tables (upgrade 003, `mealFinishes` from 006) | | `foods`, `foodLogs`, `mealFinishes`, `water`, `dietTargets`, `targetChanges`, `dietBackups`: see `apps/diet/docs/plan.md` 4e |
 | `cloudInfo` (cloud only) | one row in total | `schemaVersion`, `minAppSchema` (UP1.1). The apps only read it |
 
 - **IDs that can't duplicate (DT1.1 / DT2.1):** a day's workout, an exercise on a day, a day's weight and a day's steps get IDs calculated from your user ID and the date (plus the exercise), so the phone and the PC view logging the same thing produce the same row, never two. Plan imports, backups, weights and weight steps set in the app, and deloads get random IDs.

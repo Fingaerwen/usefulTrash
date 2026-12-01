@@ -184,3 +184,17 @@ def testExportCsvSavesAmbrosiasTablesAndTheReadableFiles(cloud, clock, loop):
     assert manifest["appName"] == "Ambrosia" and "bodyWeight" not in tables and len(tables["foodLogs"]) == 1
     with zipfile.ZipFile(io.BytesIO(content)) as archive:
         assert {"food.csv", "days.csv"} <= set(archive.namelist())
+
+
+def testAMealFinishedInThePcViewGoesStraightToTheCloud(cloud, clock, loop):
+    """AM16: the PC view finishes today's meals too (ADR 0001), and Undo takes it back, both written to the cloud at
+    once. The next meal shows there on the browser's clock (UTC here)."""
+    app = pcView(cloud, clock, loop)
+    app.zone = dt.UTC
+    loop.run_until_complete(app.finishMeal(app.localToday(), "lunch"))
+    [row] = cloud.rows["mealFinishes"].values()
+    assert (row["meal"], row["deleted"]) == ("lunch", False)
+    assert app.model.nextMeal == "Next meal 14:00, cooking reminder 13:00"
+    loop.run_until_complete(app.undoFinish(app.localToday(), "lunch"))
+    assert list(cloud.rows["mealFinishes"].values())[0]["deleted"] is True and app.model.nextMeal == ""
+

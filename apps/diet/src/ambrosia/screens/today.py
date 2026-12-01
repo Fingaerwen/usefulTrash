@@ -3,6 +3,7 @@
     Today                                        ⋮
     Monday 26 Oct · training day
     [Mon ·] [Tue] [Wed] [Thu] [Fri] [Sat] [Sun]      this week's days (AM12.1), today with a dot
+    ┌ ◷ Next meal 15:10, cooking reminder 14:10    ┐   today only, once a meal is finished (AM16)
     ┌ LEFT TODAY                       1,600 eaten ┐
     │ 1,600 kcal                          of 3,200 │
     │ ████████████░░░░░░░░░░░░                     │
@@ -12,13 +13,15 @@
     └───────────────────────────────────────────────┘
     ┌ Breakfast  600 kcal · 38 g protein        +  ┐   each meal's protein too (AM14.1)
     │ Oats, whole grain, rolled        80 g  303 kcal│
+    │ ✓ Finished 08:20                          Undo │   or ✓ Finish meal, today only (AM16.4)
     └───────────────────────────────────────────────┘
     … Lunch, Dinner, Snacks …
     ┌ Water  1,250 ml of 3,000 ml        [+250 ml] ┐
 
-A meal's + adds food to it. Tapping an entry opens it (AM12.2) to change the amount or the meal, or delete it. The
-same parts make History's day editor (AM5.5). A day the phone can't edit any more shows without + and opens its
-entries to look at only.
+A meal's + adds food to it. Tapping an entry opens it (AM12.2) to change the amount or the meal, or delete it. Today's
+meals with food have Finish meal, which stamps the time and moves the next meal, and once finished Undo (AM16.4).
+Other days show their finish times only. The same parts make History's day editor (AM5.5). A day the phone can't edit
+any more shows without + and opens its entries to look at only.
 
 The strip under the header (AM12.1, like Talon's DY1.1) shows another day of this week, and so does a flick
 sideways (to the left for the next day). That day is laid out and edited the same, a day ahead too, its food saved
@@ -28,6 +31,7 @@ under its own date. Like Talon's steps, water can't be added to a day ahead, sin
 import flet as ft
 
 from ambrosia.rules.foods import LoggedFood, mealNames, total
+from ambrosia.rules.nextMeal import clockText
 from ambrosia.rules.today import DayView, DayWater
 from ambrosia.screens.bulkCheck import blockLine, checkName, ruleText, suggestionTitle
 from ambrosia.screens.common import Banners, Menu, Notice, dayText, dayWords, kcalText, months, weekdays
@@ -70,6 +74,7 @@ def TodayTab(app, model):
                           spacing=2, expand=True),
                 Menu(app)], vertical_alignment=ft.CrossAxisAlignment.START),
         DayStrip(app, model), Banners(app, model), BulkCheckBanner(app, model), Notice(app, model),
+        NextMealLine(model.nextMeal) if other is None else ft.Container(visible=False),
         *dayParts(app, day, isToday=other is None),
     ]
 
@@ -122,6 +127,17 @@ def BulkCheckBanner(app, model):
         faint("Apply waits until Ambrosia has synced today, so a late weigh-in isn't missed.")
         if not model.applyReady else ft.Container(visible=False),
     ], spacing=8), padding=16, raised=True)
+
+
+@ft.component
+def NextMealLine(line: str):
+    """The next meal (AM16): "Next meal 15:10, cooking reminder 14:10", on today only, once a meal is finished and
+    the targets file has Between meals."""
+    if not line:
+        return ft.Container(visible=False)
+    return card(ft.Row([ft.Icon(ft.Icons.SCHEDULE, size=20, color=ft.Colors.ON_SURFACE_VARIANT),
+                        ft.Text(line, size=14, expand=True)], spacing=12),
+                padding=ft.Padding.only(left=16, right=16, top=12, bottom=12))
 
 
 def dayParts(app, day: DayView, isToday: bool = False) -> list[ft.Control]:
@@ -179,7 +195,36 @@ def MealCard(app, day: DayView, meal: str):
     top = listRow(ft.Row([heading(name), sums if entries else faint("nothing yet"),
                           ft.Container(expand=True), plus], spacing=10),
                   padding=ft.Padding.only(left=16, right=4, top=4, bottom=4))
-    return listCard([top, *[LogRow(app, entry, day.editable) for entry in entries]])
+    finish = FinishRow(app, day, meal, bool(entries))
+    return listCard([top, *[LogRow(app, entry, day.editable) for entry in entries],
+                     *([finish] if finish is not None else [])])
+
+
+def FinishRow(app, day: DayView, meal: str, hasFood: bool) -> ft.Control | None:
+    """The meal's finish (AM16.4): Finished 12:10 with Undo on today's, the time alone on other days, and Finish
+    meal on today's meals with food. None when there's nothing to show."""
+    finishedAt = day.finishes.get(meal)
+    name = mealNames[meal]
+    padding = ft.Padding.only(left=16, right=8, top=2, bottom=2)
+    if finishedAt is not None:
+        async def undo(e):
+            await app.undoFinish(day.date, meal)
+
+        undoButton = (ft.TextButton("Undo", on_click=undo, tooltip=f"{name} isn't finished after all")
+                      if day.canFinish else ft.Container(height=40))
+        return listRow(ft.Row([ft.Icon(ft.Icons.CHECK, size=18, color=ft.Colors.PRIMARY),
+                               quiet(f"Finished {clockText(finishedAt, app.zone)}", size=14),
+                               ft.Container(expand=True), undoButton], spacing=10), padding=padding)
+    if not (day.canFinish and hasFood):
+        return None
+
+    async def finish(e):
+        await app.finishMeal(day.date, meal)
+
+    return listRow(ft.Row([ft.Icon(ft.Icons.CHECK, size=18, color=ft.Colors.ON_SURFACE_VARIANT),
+                           ft.Text("Finish meal", size=14, weight=ft.FontWeight.W_600)], spacing=10),
+                   on_click=finish, tooltip=f"Finish {name}: now is when you finished it",
+                   padding=ft.Padding.only(left=16, right=16, top=12, bottom=12))
 
 
 @ft.component

@@ -1,7 +1,8 @@
 """Everything Ambrosia changes, as rows (plan 3b: one write path). Each action builds the rows with the columns of
 apps/diet/docs/plan.md 4e (ambrosia/tables.py) and hands them to the store in one go, so they're saved (and later
 sent) together. The store stamps edit times. IDs follow 4e: a food from its barcode, Fineli or USDA number, a day's water
-from the date, an applied bulk-check change from its check's Sunday.
+from the date, a meal's finish time from its day and meal (AM16), an applied bulk-check change from its check's
+Sunday.
 
 Every row an action makes fits the cloud's checks (cloud/003): names at most 200 characters, values per 100 g that
 are possible, amounts and counts the cloud's columns can hold. A test sends such rows to a local copy of the cloud.
@@ -16,7 +17,7 @@ from ambrosia.rules.foods import Food, FoodProblem, checkValues, foodRowId, gram
 from ambrosia.rules.shake import ShakeValues, checkShake, placeholder, shakeFood, shakeFoodId, withProtein
 from ambrosia.rules.targets import BulkCheckSettings, macroGrams, targetsFromJson
 from ambrosia.state import AmbrosiaState
-from ambrosia.tables import targetChanges, water
+from ambrosia.tables import mealFinishes, targetChanges, water
 from usefulShared.tables import dayRowId, newRowId
 
 maxWaterMl = 20_000  # a day's total
@@ -35,6 +36,12 @@ def waterRowId(userId: str, date: dt.date) -> str:
     """A day's water row ID, made like every one-per-day row: the phone and the PC view adding water the same day
     write one row."""
     return dayRowId(water, userId, date=date)
+
+
+def mealFinishRowId(userId: str, date: dt.date, meal: str) -> str:
+    """A meal's finish time row ID (AM16.4): one per meal a day, so the phone and the PC view finishing the same meal
+    write one row."""
+    return dayRowId(mealFinishes, userId, date=date, meal=meal)
 
 
 def foodRow(food: Food, foodId: str, userId: str) -> dict[str, Any]:
@@ -202,6 +209,24 @@ class AmbrosiaActions:
         row = self.state.row("foodLogs", logId)
         if row is not None and not row["deleted"]:
             await self.store.saveRows([("foodLogs", dict(row, deleted=True))])
+
+    # --- Finishing a meal (AM16) --------------------------------------------------------------
+
+    async def finishMeal(self, date: dt.date, meal: str) -> None:
+        """Finish meal: now is the meal's finish time. One per meal a day (AM16.4), so finishing it after an Undo
+        brings the same row back with the new time."""
+        if meal not in meals:
+            raise ActionRefused("That isn't one of the day's meals.")
+        rowId = mealFinishRowId(self.userId, date, meal)
+        existing = self.state.row("mealFinishes", rowId) or {}
+        await self.store.saveRows([("mealFinishes", {**existing, "id": rowId, "userId": self.userId, "deleted": False,
+                                                     "date": date, "meal": meal, "finishedAt": self.clock()})])
+
+    async def undoFinish(self, date: dt.date, meal: str) -> None:
+        """Undo on a finished meal (AM16.4): its finish time is deleted, so the next meal counts from the one before."""
+        row = self.state.row("mealFinishes", mealFinishRowId(self.userId, date, meal))
+        if row is not None and not row["deleted"]:
+            await self.store.saveRows([("mealFinishes", dict(row, deleted=True))])
 
     # --- Water (AM2.6) -----------------------------------------------------------------------
 

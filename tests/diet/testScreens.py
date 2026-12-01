@@ -477,3 +477,65 @@ def testTheMealGapShowsOnTheTargets(loop):
     without = makeApp()
     without.checkTargets(json.dumps(targetsFile).encode())
     assert "Between meals" not in visibleTexts(drawn(without))
+
+
+def withLunch(loop, mode="phone"):
+    """Your targets file with 3 h between meals (AM16) and 30 g of Nutella for lunch, at 11:00 on Monday 26 Oct."""
+    app = makeApp(mode)
+    app.checkTargets(json.dumps(targetsFile | {"mealGapMin": 180}).encode())
+    loop.run_until_complete(app.confirmTargets())
+    app.openAdd("lunch")
+    loop.run_until_complete(app.useBarcode("3017620422003"))
+    loop.run_until_complete(app.saveAmount("grams", 30, "lunch"))
+    app.selectTab("today")  # importing the file left the Targets tab showing
+    return app
+
+
+def labels(root) -> list[str]:
+    return [label(control) for control in walk(root)]
+
+
+@pytest.mark.parametrize("mode", ["phone", "pc"])
+def testFinishMealUnderTodaysMealsWithFood(loop, mode):
+    """AM16.4: Finish meal under lunch, which has food, and under no empty meal. Pressed, lunch says Finished 11:00
+    with Undo, and the next meal sits at the top of Today. Undo brings Finish meal back. Phone and PC view alike."""
+    app = withLunch(loop, mode)
+    texts = visibleTexts(drawn(app))
+    assert texts.count("Finish meal") == 1 and not [text for text in texts if text.startswith("Next meal")]
+    press(find(drawn(app), "Finish Lunch: now is when you finished it"))
+    root = drawn(app)
+    texts = visibleTexts(root)
+    assert "Finished 11:00" in texts and "Finish meal" not in texts
+    assert "Next meal 14:00, cooking reminder 13:00" in texts
+    press(find(root, "Undo", "TextButton"))
+    texts = visibleTexts(drawn(app))
+    assert "Finish meal" in texts and "Finished 11:00" not in texts
+    assert not [text for text in texts if text.startswith("Next meal")]
+
+
+def testOtherDaysShowTheirFinishTimeWithoutButtons(loop):
+    """AM16.4: on Tuesday, the strip's Monday and Monday in History say Finished 11:00 under lunch, with no Undo and
+    no Finish meal, and the next meal's line is Today's alone."""
+    app = withLunch(loop)
+    press(find(drawn(app), "Finish Lunch: now is when you finished it"))
+    monday = app.localToday()
+    app.clock.advance(hours=14)  # Tuesday 01:00
+    app.refresh()
+    app.showDay(monday)
+    root = drawn(app)
+    assert "Finished 11:00" in visibleTexts(root)
+    assert "Undo" not in labels(root) and "Finish meal" not in visibleTexts(root)
+    assert not [text for text in visibleTexts(root) if text.startswith("Next meal")]
+    app.openHistory()
+    app.editDay(monday)
+    root = drawn(app)
+    assert "Finished 11:00" in visibleTexts(root) and "Undo" not in labels(root)
+
+
+def testANightFinishSaysThereIsNoReminder(loop):
+    """AM16.5: lunch finished at 20:30 with 3 h between meals has its reminder at 22:30, which is night."""
+    app = withLunch(loop)
+    app.clock.advance(hours=9, minutes=30)
+    press(find(drawn(app), "Finish Lunch: now is when you finished it"))
+    assert "Next meal 23:30, no cooking reminder at night" in visibleTexts(drawn(app))
+

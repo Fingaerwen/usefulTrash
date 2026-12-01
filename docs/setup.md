@@ -354,9 +354,13 @@ Your sprint from 2026-11-30 (`apps/diet/docs/plan.md` AM14, section 4m):
 - **Workout before breakfast:** a Workout meal above Breakfast, for what you have around a workout, left out on
   rest days (AM15.1, AM15.2). A shake under Workout counts its food and adds no water, since finishing the workout
   already adds 1.3 L (AM15.3).
+- **Finish meal and the cooking reminder:** Finish meal under today's meals with food stamps the time, with Undo.
+  The top of Today says the next meal, the newest finish plus Between meals from your targets file, and the phone
+  sends **Start cooking** an hour before it, none from 22:00 to 07:00 (AM16, built at max effort). It needs a targets
+  file with Between meals (`mealGapMin`), which your Claude project writes from the brief of 30 Nov.
 
-Workout needs cloud upgrade 006, since the cloud only takes the four meals it knows. It changes nothing else, so
-Talon 0.6 and Ambrosia 0.3 keep syncing after it. Ambrosia 0.3 doesn't know the Workout meal though, so update the
+Workout needs cloud upgrade 006, since the cloud only takes the four meals it knows, and 006 also adds the table for
+finish times. Talon 0.6 and Ambrosia 0.3 keep syncing after it, since they don't know that table and leave it alone. Ambrosia 0.3 doesn't know the Workout meal though, so update the
 phone before logging anything under Workout in the PC view. Ambrosia's versionCode is 400 from this release on (V3b
 in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3.
 
@@ -366,7 +370,8 @@ in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3.
    first. Older than a few days, say so and we look first, since Back up now in the PC view has a bug (plan BK1.2).
 3. **Cloud upgrade 006:** Supabase → SQL Editor → New query → paste the whole of
    `cloud/006_ambrosiaWorkoutMeal.sql` (on GitHub: "Copy raw file") → Run. The last line says `upgrade 006 done`.
-   It lets a food entry's meal be workout and raises the schema number. It changes no entry you have.
+   It lets a food entry's meal be workout, adds the table for finish times and raises the schema number. It changes
+   no entry you have.
 4. I run `python3 tools/buildRelease.py ambrosia --cloudReady` (section 5): the checks, the signed APK, the tag
    `ambrosia-v0.4-alpha` and the site with Ambrosia's new PC view. Talon's PC view stays as it is.
 5. You create the release on GitHub from the link it prints: `Ambrosia 0.4-alpha`, not a pre-release, with
@@ -392,4 +397,15 @@ in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3.
    Sunday has no Workout card.
 10. **A shake under Workout:** the shake screen says no water while Workout is picked, and after adding it the
    water card's total stays the same.
+11. **Between meals:** import a targets file with `mealGapMin` from your Claude project (Targets says
+   `Between meals 3 h` for 180). An older file just leaves the next meal and the reminder out.
+12. **Finish meal:** a meal with food has **Finish meal** under it, an empty one doesn't. Tap it: the meal says
+   `Finished 12:10` with **Undo**, and the top of Today says `Next meal 15:10, cooking reminder 14:10`. Undo brings
+   Finish meal back and the next meal counts from the finish before it.
+13. **The cooking reminder:** an hour before the next meal, **Start cooking** arrives saying when the next meal is.
+   Android's settings for Ambrosia list its own channel, **Time to cook**. Finishing another meal before then moves
+   it. A meal finished after 20:00 with 3 h between meals gets none, and Today says `no cooking reminder at night`.
+14. **The PC view:** a meal finished on the phone shows its time there after a sync, and Finish meal works there
+   too. One finished on the PC moves the phone's reminder the next time Ambrosia opens on the phone.
+15. **Yesterday:** the day strip's earlier days show their finish times without Undo.
 

@@ -96,6 +96,12 @@ phoneSteps: tuple[tuple[str, ...], ...] = (
     (
         """alter table "foods" add column "fineliId" integer""",
     ),
-    # Step 6 (cloud 006): nothing. A meal can be workout too (AM15.1), and the phone keeps a log's meal as text.
-    (),
+    # Step 6 (cloud 006): when you finished a meal (AM16), at most one per meal a day. A meal can be workout too
+    # (AM15.1), which needs nothing here: the phone keeps a log's meal as text.
+    (
+        """create table "mealFinishes" (
+            "id" text not null primary key, "userId" text not null, "updatedAt" text not null,
+            "deleted" integer not null, "cloudUpdatedAt" text,
+            "date" text not null, "meal" text not null, "finishedAt" text not null)""",
+    ),
 )

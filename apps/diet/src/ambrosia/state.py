@@ -1,7 +1,7 @@
-"""The facts, worked out from every row (plan 3b, F10.1): your foods, what you ate, water, the targets files and
-the changes applied to them, and from Talon its plans, the days you trained, its workouts (read with Talon's own
-rules, usefulShared.training) and your weigh-ins. Everything the
-screens show is recalculated from these. Nothing derived is stored.
+"""The facts, worked out from every row (plan 3b, F10.1): your foods, what you ate, when you finished each meal,
+water, the targets files and the changes applied to them, and from Talon its plans, the days you trained, its
+workouts (read with Talon's own rules, usefulShared.training) and your weigh-ins. Everything the screens show is
+recalculated from these. Nothing derived is stored.
 
 Rows are plain dicts with the columns of apps/diet/docs/plan.md 4e (and Talon's own for its tables).
 """
@@ -85,6 +85,7 @@ class AmbrosiaState:
         self.rows: dict[str, dict[str, dict[str, Any]]] = {}
         self.foods: dict[str, Food] = {}
         self.logs: list[LoggedFood] = []
+        self.finishes: dict[tuple[dt.date, str], dt.datetime] = {}  # (day, meal) -> its finish time (AM16)
         self.water: dict[dt.date, int] = {}
         self.imports: list[TargetsImport] = []
         self.changes: list[AppliedChange] = []
@@ -100,6 +101,7 @@ class AmbrosiaState:
         self.rows = {name: {row["id"]: row for row in rows} for name, rows in rowsByTable.items()}
         self.foods = {row["id"]: foodFromRow(row) for row in self._live("foods")}
         self.logs = [loggedFromRow(row) for row in self._live("foodLogs")]
+        self.finishes = {(row["date"], row["meal"]): row["finishedAt"] for row in self._live("mealFinishes")}
         self.water = {row["date"]: row["ml"] for row in self._live("water")}
         self.imports = importsFromRows(self._live("dietTargets"))
         self.changes = changesFromRows(self._live("targetChanges"))
@@ -144,9 +146,15 @@ class AmbrosiaState:
         targets = self.targetsFor(date, kind)
         later = targets is None and any(found.effectiveDate > date for found in self.imports)
         water = self.dayWater(date, today)
+        finishes = {meal: at for (day, meal), at in self.finishes.items() if day == date}
         return DayView(date, kind, targets, dayTotal(self.logs, date), byMeal(self.logs, date),
                        waterMl=water.totalMl, waterTargetMl=self.waterTarget(date), editable=editable,
-                       targetsLater=later, ahead=ahead, water=water)
+                       targetsLater=later, ahead=ahead, water=water, finishes=finishes,
+                       canFinish=editable and date == today)
+
+    def newestFinish(self) -> dt.datetime | None:
+        """The newest finish time of all, whichever meal and day: the next meal counts from it (AM16)."""
+        return max(self.finishes.values(), default=None)
 
     def weekView(self, monday: dt.date, today: dt.date) -> WeekView:
         return weekView(monday, today, self.logs, self.dayKind, self.targetsFor, self.weights)
