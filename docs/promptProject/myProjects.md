@@ -56,6 +56,9 @@ These are in its memory, so a prompt doesn't need to say them. Only mention one 
 this time.
 - Takes a pasted change list as decided and only asks about what it leaves open.
 - Asks every question up front, then works through alone, committing and pushing each finished, tested piece.
+- When we plan something, runs its grill-with-docs interview: numbered rounds of questions with its recommended
+  answer, and nothing gets built until I say we agree. It writes the apps' words into GLOSSARY.md and big decisions
+  into docs/adr/ as they're settled.
 - Records decisions in the app's plan doc.
 - Stops before risky work (calorie math, cloud upgrades, releases), tells me to switch to max effort and waits for
   me.
