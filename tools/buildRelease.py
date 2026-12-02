@@ -18,15 +18,19 @@
    to the gh-pages branch as one commit replacing the last (P6.1, 4c): the start page as its index, about.html,
    privacy.html and driveToken.html at the top, and both PC views, /talon/ and /ambrosia/. An app that isn't in
    this release keeps the PC view it has there.
-6. Tells you the rest: the GitHub releases (made by you, on the website: no GitHub token anywhere) and
-   Obtainium.
+6. Makes each GitHub release with its APK through gh, signed in with a token that can only write usefulTrash's
+   contents (RL6.1): titled like "Ambrosia 0.4-alpha", not a pre-release, so Obtainium updates the phone. One you
+   published first gets its APK if it lacks it and is never replaced. Afterwards GitHub's checksum of the APK must
+   match this build's. Without gh signed in, or if GitHub refuses, it tells you the steps on the website instead.
 
 Usage (from the repo root): python3 tools/buildRelease.py talon|ambrosia [talon|ambrosia] [--cloudReady | --buildOnly]
   --cloudReady: you've already confirmed the cloud upgrade for this release is done (or there is none).
   --buildOnly: steps 1 to 4 only, a trial run: nothing is tagged or published.
 """
 
+import hashlib
 import io
+import json
 import os
 import re
 import shutil
@@ -50,6 +54,7 @@ flet = repoRoot / ".venv" / "bin" / "flet"
 signingEnvPath = Path.home() / ".local" / "share" / "usefulTrash" / "signing" / "signing.env"
 fingerprintPath = repoRoot / "apps" / "gym" / "signingCertificate.txt"  # the release key's, for both apps
 bundledListPath = repoRoot / "tools" / "bundledPackages.txt"  # the third-party packages a build may hold (SR1.8)
+githubRepo = "Fingaerwen/usefulTrash"
 siteAddress = "https://fingaerwen.github.io/usefulTrash/"
 sitePages = ("about.html", "privacy.html", "driveToken.html")  # at the addresses Google has registered (4c)
 
@@ -302,6 +307,83 @@ def checksAfter(app: App, apk: Path, signing: dict[str, str]) -> None:
     print("  ✓ package guard, leak scan, signed with the release key, the listed packages")
 
 
+# --- The GitHub releases (RL6.1) ---------------------------------------------------------------
+
+def fileDigest(path: Path) -> str:
+    """A file's SHA-256, as GitHub gives it for a release's files after "sha256:"."""
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def releaseAction(release: Mapping | None, title: str, apkName: str, digest: str) -> tuple[str, list[str]]:
+    """What step 6 does with an app's GitHub release, from what GitHub says about it: create when there's none yet,
+    upload when you published it first without the APK, done when the APK is on it. Also anything about the release
+    that needs a look, in plain words: an APK that isn't this build's, another title than Obtainium's filter
+    expects (6b) or a pre-release, which Obtainium skips."""
+    if release is None:
+        return "create", []
+    notes = []
+    if release.get("name") != title:
+        notes.append(f"its title is {release.get('name')!r}, not {title!r}")
+    if release.get("prerelease"):
+        notes.append("it's a pre-release, which Obtainium skips")
+    onIt = {asset["name"]: asset.get("digest") for asset in release.get("assets", [])}
+    if apkName not in onIt:
+        return "upload", notes
+    if onIt[apkName] is None:
+        notes.append(f"GitHub gives no checksum for its {apkName}, so compare it with this build's by hand")
+    elif onIt[apkName] != f"sha256:{digest}":
+        notes.append(f"its {apkName} isn't the one this run built and checked")
+    return "done", notes
+
+
+def githubCommand(*arguments: str) -> subprocess.CompletedProcess:
+    """gh, GitHub's command line tool. It never asks anything, and what it says is kept, not printed."""
+    environment = {**os.environ, "GH_PROMPT_DISABLED": "1", "GH_NO_UPDATE_NOTIFIER": "1"}
+    return run(["gh", *arguments], capture_output=True, env=environment)
+
+
+def githubReady() -> str | None:
+    """Why the script can't make the GitHub releases itself, or None when it can."""
+    if shutil.which("gh") is None:
+        return "gh isn't installed"
+    if githubCommand("auth", "status", "--hostname", "github.com").returncode != 0:
+        return "gh isn't signed in to GitHub, or its token ran out (docs/setup.md 5)"
+    return None
+
+
+def githubReleaseNow(tag: str) -> dict | None:
+    """What GitHub says about the release of a tag, or None when there's none."""
+    result = githubCommand("api", f"repos/{githubRepo}/releases/tags/{tag}")
+    if result.returncode == 0:
+        return json.loads(result.stdout)
+    if "HTTP 404" in result.stderr:
+        return None
+    raise ReleaseStopped(f"asking GitHub about {tag} failed: {result.stderr.strip()[:300]}")
+
+
+def githubRelease(app: App, tag: str, version: str, apk: Path) -> list[str]:
+    """Makes the app's GitHub release from its tag with its APK, as you did on the website: titled like
+    "Ambrosia 0.4-alpha", not a pre-release, no notes. One you published first only gets the APK if it lacks it.
+    Returns what about it needs a look."""
+    title, digest = f"{app.title} {version}", fileDigest(apk)
+    action, notes = releaseAction(githubReleaseNow(tag), title, apk.name, digest)
+    if action == "done":
+        print(f"  ✓ {title} was already out on GitHub with {apk.name}")
+        return notes
+    if action == "create":
+        command = ["release", "create", tag, str(apk), "--verify-tag", "--title", title, "--notes", ""]
+    else:
+        command = ["release", "upload", tag, str(apk)]
+    result = githubCommand(*command, "--repo", githubRepo)
+    if result.returncode != 0:
+        raise ReleaseStopped(f"gh release {command[1]} failed: {result.stderr.strip()[:300]}")
+    action, notes = releaseAction(githubReleaseNow(tag), title, apk.name, digest)
+    if action != "done":
+        raise ReleaseStopped(f"GitHub doesn't show {apk.name} on {title} afterwards")
+    print(f"  ✓ {title} is out on GitHub with {apk.name}")
+    return notes
+
+
 # --- The site (P6.1, 4c) ------------------------------------------------------------------------
 
 def assembleSite(site: Path, pcViews: Mapping[str, Path]) -> None:
@@ -382,6 +464,9 @@ def main() -> int:
             version, buildNumber = versionInfo(app)
             releases.append((app, f"{app.tagPrefix}{version}", buildNumber))
         alreadyTagged = checksBefore(releases)
+        notReady = None if "--buildOnly" in sys.argv else githubReady()
+        if notReady:
+            print(f"  ! {notReady}, so the GitHub releases will be yours to make on the website at the end")
         signing = readSigningValues()
         releaseApks = {}
         for app, _, _ in releases:
@@ -408,22 +493,38 @@ def main() -> int:
         if not cloudReady:
             answer = input("  Is the cloud upgrade for this release done (or is there none)? Type yes: ")
             cloudReady = answer.strip().lower() == "yes"
-        if cloudReady:
-            publishSite(chosen, [tag for _, tag, _ in releases])
-        else:
-            print("  Site NOT published. Run the cloud upgrade, then publish with this script again.")
+        if not cloudReady:
+            print("  Site and GitHub releases NOT published. Run the cloud upgrade, then this script again.")
+            return 0
+        publishSite(chosen, [tag for _, tag, _ in releases])
     except ReleaseStopped as stopped:
         print(f"\n❌ Release stopped: {stopped}")
         return 1
 
-    step("6. The rest is yours")
+    step("6. The GitHub releases")
+    notReady = githubReady()
+    yours, looks = [], []
     for app, tag, _ in releases:
         version = versionInfo(app)[0]
-        if tag in alreadyTagged:
-            print(f"  {app.title}: if its GitHub release is out already, there's nothing more to do for it.")
-        print(f"  {app.title}: open https://github.com/Fingaerwen/usefulTrash/releases/new?tag={tag}")
+        if notReady:
+            yours.append((app, tag, version))
+            continue
+        try:
+            looks += [f"{app.title} {version}'s release: {note}" for note in
+                      githubRelease(app, tag, version, releaseApks[app.key])]
+        except ReleaseStopped as failed:
+            print(f"  ✗ {app.title}: {failed}")
+            yours.append((app, tag, version))
+    if notReady:
+        print(f"  {notReady}, so they're yours on the website:")
+    for app, tag, version in yours:
+        print(f"  {app.title}: open https://github.com/{githubRepo}/releases/new?tag={tag} (if it's out already, "
+              "add the APK to it)")
         print(f"    Title: {app.title} {version}. Leave \"Set as a pre-release\" OFF (Obtainium skips pre-releases).")
-        print(f"    Drag in {releaseApks[app.key].relative_to(repoRoot)} and publish. Obtainium then updates the phone.")
+        print(f"    Drag in {releaseApks[app.key].relative_to(repoRoot)} and publish.")
+    for look in looks:
+        print(f"  ! {look}")
+    print("  Obtainium then updates the phone.")
     return 0
 
 

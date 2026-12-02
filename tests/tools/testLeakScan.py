@@ -8,6 +8,7 @@ import leakScan
 
 fakeAdminKey = ("sb_" + "secret_" + "z" * 20).encode()
 fakePrivateValue = "private" + "Value" + "123"
+fakeGithubTokens = [("github" + "_pat_" + "A1" * 41).encode(), ("gh" + "p_" + "b2" * 18).encode()]
 
 
 def zipped(**files: bytes) -> bytes:
@@ -47,3 +48,11 @@ def testACleanBuildHasNoFindings(tmp_path):
     apk = tmp_path / "clean.apk"
     apk.write_bytes(zipped(**{"a.txt": b"hello"}))
     assert leakScan.scan([apk], envPath=tmp_path / "missing.env") == []
+
+
+def testGithubTokensAreFound(tmp_path):
+    """RL6.1: gh holds a token for the releases, so a build that carried one stops the release."""
+    for token in fakeGithubTokens:
+        apk = tmp_path / "app.apk"
+        apk.write_bytes(zipped(**{"a.txt": b"x " + token + b" y"}))
+        assert leakScan.scan([apk], envPath=tmp_path / "missing.env") == [f"{apk}!a.txt: GitHub token"]

@@ -1,6 +1,7 @@
 """Leak scan for builds (plan 12b, release script step 4): searches an APK or the website's files, zips
 inside zips included, for anything secret: known secret formats (Supabase secret keys, Google client
-secrets, private keys) and every value in .env except the three public ones the app may hold (K2a).
+secrets, private keys, GitHub tokens like the one gh holds for the releases, RL6.1) and every value in .env except
+the three public ones the app may hold (K2a).
 Reports what and where by name only, never the value.
 
 Usage (from the repo root): python3 tools/leakScan.py <apk or folder> ...
@@ -18,6 +19,7 @@ secretFormats = {
     "Supabase secret key": re.compile(rb"sb_secret_[A-Za-z0-9_-]{8,}"),
     "Google client secret": re.compile(rb"GOCSPX-[A-Za-z0-9_-]{8,}"),
     "private key": re.compile(rb"-----BEGIN [A-Z ]*PRIVATE KEY-----"),
+    "GitHub token": re.compile(rb"github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{30,}"),
 }
 maxDepth = 4  # zips inside zips, this deep
 

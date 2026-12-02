@@ -1,5 +1,7 @@
 """Tests for the release script's own rules (tools/buildRelease.py). The full run needs the signing key."""
 
+from pathlib import Path
+
 import pytest
 
 import buildRelease
@@ -125,3 +127,85 @@ def testTheListInTheRepoHasBothBuildsAndThePinnedFlet():
         pinned = (app.folder / "pyproject.toml").read_text(encoding="utf-8")
         assert all(f'"flet=={version}"' in pinned for where, name, version in listed if name == "flet")
     assert not any(name.startswith("usefultrash") for _, name, _ in listed)
+
+
+def testWhatTheScriptDoesWithEachGithubRelease():
+    """RL6.1: none yet is created, one you published first without the APK gets it, and one with it is left alone.
+    What needs a look is named: an APK that isn't this build's, another title, or a pre-release Obtainium skips."""
+    apk, digest = "Ambrosia-0.4-alpha.apk", "ab" * 32
+    good = {"name": "Ambrosia 0.4-alpha", "prerelease": False,
+            "assets": [{"name": apk, "digest": f"sha256:{digest}"}]}
+    action = buildRelease.releaseAction
+    assert action(None, "Ambrosia 0.4-alpha", apk, digest) == ("create", [])
+    assert action(good, "Ambrosia 0.4-alpha", apk, digest) == ("done", [])
+    assert action({**good, "assets": []}, "Ambrosia 0.4-alpha", apk, digest) == ("upload", [])
+    other = {**good, "assets": [{"name": apk, "digest": "sha256:" + "cd" * 32}]}
+    assert action(other, "Ambrosia 0.4-alpha", apk, digest) == (
+        "done", [f"its {apk} isn't the one this run built and checked"])
+    assert action({**good, "assets": [{"name": apk}]}, "Ambrosia 0.4-alpha", apk, digest)[1] == [
+        f"GitHub gives no checksum for its {apk}, so compare it with this build's by hand"]
+    odd = {**good, "name": "Ambrosia 0.4", "prerelease": True, "assets": []}
+    assert action(odd, "Ambrosia 0.4-alpha", apk, digest) == (
+        "upload", ["its title is 'Ambrosia 0.4', not 'Ambrosia 0.4-alpha'",
+                   "it's a pre-release, which Obtainium skips"])
+
+
+def fakeGh(monkeypatch, releaseBefore, digest):
+    """gh as GitHub would answer: the release a tag has (None for none), and once made or uploaded, the APK on it."""
+    import json
+    import subprocess
+
+    calls, state = [], {"release": releaseBefore}
+
+    def answer(*arguments):
+        calls.append(arguments)
+        if arguments[0] == "api":
+            if state["release"] is None:
+                return subprocess.CompletedProcess(arguments, 1, "", "gh: Not Found (HTTP 404)")
+            return subprocess.CompletedProcess(arguments, 0, json.dumps(state["release"]), "")
+        apk = Path(arguments[3]).name
+        made = state["release"] or {"name": arguments[arguments.index("--title") + 1], "prerelease": False}
+        state["release"] = {**made, "assets": [{"name": apk, "digest": f"sha256:{digest}"}]}
+        return subprocess.CompletedProcess(arguments, 0, "", "")
+
+    monkeypatch.setattr(buildRelease, "githubCommand", answer)
+    return calls
+
+
+def testTheScriptMakesTheGithubReleaseLikeYouDidOnTheWebsite(tmp_path, monkeypatch):
+    """RL6.1: from the tag that's on GitHub already, titled like the website releases, not a pre-release, no notes,
+    with the APK. GitHub's checksum of the APK afterwards must be this build's."""
+    apk = tmp_path / "Ambrosia-0.4-alpha.apk"
+    apk.write_bytes(b"the apk")
+    calls = fakeGh(monkeypatch, None, buildRelease.fileDigest(apk))
+    assert buildRelease.githubRelease(ambrosia, "ambrosia-v0.4-alpha", "0.4-alpha", apk) == []
+    made = calls[1]
+    assert made[:4] == ("release", "create", "ambrosia-v0.4-alpha", str(apk))
+    wanted = {"--verify-tag", "--title", "Ambrosia 0.4-alpha", "--notes", "", "--repo", "Fingaerwen/usefulTrash"}
+    assert wanted <= set(made)
+    assert "--prerelease" not in made and "--draft" not in made
+
+
+def testAReleaseYouPublishedFirstOnlyGetsTheApk(tmp_path, monkeypatch):
+    apk = tmp_path / "Talon-0.7-alpha.apk"
+    apk.write_bytes(b"the apk")
+    digest = buildRelease.fileDigest(apk)
+    calls = fakeGh(monkeypatch, {"name": "Talon 0.7-alpha", "prerelease": False, "assets": []}, digest)
+    assert buildRelease.githubRelease(talon, "gym-v0.7-alpha", "0.7-alpha", apk) == []
+    assert [call[:2] for call in calls] == [("api", "repos/Fingaerwen/usefulTrash/releases/tags/gym-v0.7-alpha"),
+                                           ("release", "upload"), ("api", calls[2][1])]
+    calls.clear()
+    assert buildRelease.githubRelease(talon, "gym-v0.7-alpha", "0.7-alpha", apk) == []
+    assert [call[0] for call in calls] == ["api"]  # already out with this APK: nothing is changed
+
+
+def testWithoutGhSignedInTheReleasesAreYours(monkeypatch):
+    import subprocess
+
+    monkeypatch.setattr(buildRelease.shutil, "which", lambda name: None)
+    assert buildRelease.githubReady() == "gh isn't installed"
+    monkeypatch.setattr(buildRelease.shutil, "which", lambda name: "/usr/bin/gh")
+    monkeypatch.setattr(buildRelease, "githubCommand", lambda *arguments: subprocess.CompletedProcess(arguments, 1))
+    assert "isn't signed in" in buildRelease.githubReady()
+    monkeypatch.setattr(buildRelease, "githubCommand", lambda *arguments: subprocess.CompletedProcess(arguments, 0))
+    assert buildRelease.githubReady() is None

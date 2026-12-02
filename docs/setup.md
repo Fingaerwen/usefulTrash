@@ -94,9 +94,22 @@ in the cloud the same day.
    site), the script picks it up and carries on (RL5.1). If Flet's build pulled a newer version of one of its
    packages than `tools/bundledPackages.txt` lists, it stops (SR1.8): I look at the new version, update the list
    and run it again.
-2. You create each release on GitHub from the link it prints: title `Talon <version>` or `Ambrosia <version>`,
-   like `Talon 0.4-alpha`, **not** a pre-release (Obtainium skips those), and drag in the APK it names.
+2. The script then makes each GitHub release itself through `gh` (RL6.1, from 2 Dec 2026): title `Talon <version>`
+   or `Ambrosia <version>`, like `Talon 0.4-alpha`, not a pre-release (Obtainium skips those), with the APK. A
+   release you published first only gets the APK if it's missing, and GitHub's checksum of the APK has to be this
+   build's. If `gh` isn't signed in, its token ran out or GitHub refuses, it prints the link and you make the release
+   on the website like before: the title as above, **not** a pre-release, and drag in the APK it names.
 3. On the phone, Obtainium offers it as an update (Talon). Ambrosia's first gets its entry then (section 6b, step 2).
+
+### 5b. The token for the GitHub releases (you, once, then when it runs out)
+`gh` makes the releases with a token that can only write usefulTrash's contents, kept in the PC's keyring.
+1. https://github.com/settings/personal-access-tokens/new → name `usefulTrash releases`, an expiration (a year is
+   fine) → **Repository access**: Only select repositories, `usefulTrash` → **Repository permissions**: Contents,
+   Read and write (Metadata read-only comes with it) → Generate, copy it.
+2. In a Konsole tab of your own, so the token never goes through the chat: `gh auth login` → GitHub.com → SSH →
+   Skip (uploading a key) → Paste an authentication token → paste it.
+3. When it runs out, the release script says `gh isn't signed in to GitHub, or its token ran out` and falls back to
+   the website. Make a new one the same way.
 
 ## 6. On the phone
 1. **Obtainium** → **+** (Add App) → source URL `https://github.com/Fingaerwen/usefulTrash` → **Add**,
@@ -379,10 +392,10 @@ in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3.
    `apps/diet/src/ambrosia/rules/today.py`, run the tests, and commit and push it (AM17.3). Until then no Drink adds
    water.
 5. I run `python3 tools/buildRelease.py ambrosia --cloudReady` (section 5): the checks, the signed APK, the tag
-   `ambrosia-v0.4-alpha` and the site with Ambrosia's new PC view. Talon's PC view stays as it is.
-6. You create the release on GitHub from the link it prints: `Ambrosia 0.4-alpha`, not a pre-release, with
-   `Ambrosia-0.4-alpha.apk`. Obtainium picks it up as an update. If you publish it before step 5 runs, that's fine
-   as long as step 4's commit is pushed first: the script picks up the tag GitHub made (RL5.1).
+   `ambrosia-v0.4-alpha`, the site with Ambrosia's new PC view and the GitHub release `Ambrosia 0.4-alpha` with
+   `Ambrosia-0.4-alpha.apk` (RL6.1). Talon's PC view stays as it is. Obtainium picks it up as an update.
+6. Only if the script says the release is yours (`gh` signed out or its token ran out, section 5b): create it from
+   the link it prints, `Ambrosia 0.4-alpha`, not a pre-release, with `Ambrosia-0.4-alpha.apk`.
 
 **Then on the phone** (anything that looks wrong: ⋮ → Problems → **Copy**, and paste it to me):
 1. **The update:** ⋮ → Problems says `Ambrosia 0.4-alpha · schema 6`, with the same data and still signed in.
