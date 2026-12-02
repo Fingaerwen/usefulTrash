@@ -17,6 +17,15 @@ _Avoid_: workout on its own
 A day's training as Talon logs it.
 _Avoid_: session, workout on its own
 
+### Water
+
+**Water**:
+The day's total in millilitres: what you added by hand, plus what adds itself from protein shakes, a finished **Talon workout** and **Drinks**.
+
+**Drink**:
+An entry in millilitres with almost no protein or fat, like a soda, an energy drink or black coffee. Its millilitres add to **Water**, except under the **Workout meal**. Milk logged in millilitres isn't one.
+_Avoid_: soft drink, beverage
+
 ### Finishing a meal
 
 **Finish time**:

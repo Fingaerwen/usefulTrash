@@ -16,6 +16,7 @@ from ambrosia.rules.foods import (
     Food,
     LoggedFood,
     UsedFood,
+    addsDrinkWater,
     addsShakeWater,
     byMeal,
     dayTotal,
@@ -38,7 +39,7 @@ from ambrosia.rules.targets import (
     trainedDays,
 )
 from ambrosia.rules.shake import isShake
-from ambrosia.rules.today import DayView, DayWater
+from ambrosia.rules.today import DayView, DayWater, drinkWaterFrom
 from ambrosia.rules.week import WeekView, weekView, weighIns
 from usefulShared.training.schedule import LoggedWorkout, isFinished
 from usefulShared.training.workouts import importedPlans, loggedExercises, loggedWorkouts
@@ -94,6 +95,7 @@ class AmbrosiaState:
         self.workouts: list[LoggedWorkout] = []  # Talon's, each with whether it counts (WD4.1), for water (AM12.4)
         self.weights: dict[dt.date, float] = {}
         self.userId = ""  # whose rows these are, set when signed in: the shake's ID comes from it (AM12.3)
+        self.drinksFrom: dt.date | None = drinkWaterFrom  # the first day Drinks add water (AM17.3)
         self._planCache: dict = {}  # Talon's plans read once per version
 
     def load(self, rowsByTable: Mapping[str, Iterable[dict[str, Any]]]) -> None:
@@ -131,12 +133,13 @@ class AmbrosiaState:
         return found.targets.waterMl if found else None
 
     def dayWater(self, date: dt.date, today: dt.date) -> DayWater:
-        """A day's water (AM12.4): what you added, the shakes that day outside Workout (AM15.3), and Talon's
-        workout once it's finished (Finish tapped, or the day over) and counts (WD4.1)."""
+        """A day's water (AM12.4): what you added, the shakes that day outside Workout (AM15.3), Talon's workout
+        once it's finished (Finish tapped, or the day over) and counts (WD4.1), and the day's Drinks (AM17.2)."""
         shakes = sum(1 for log in self.logs if log.date == date and self._shakeWithWater(log))
         workout = any(workout.date == date and workout.counts and isFinished(workout, today)
                       for workout in self.workouts)
-        return DayWater(self.water.get(date, 0), shakes, workout)
+        drinks = sum(log.grams for log in self.logs if log.date == date and addsDrinkWater(log, self.drinksFrom))
+        return DayWater(self.water.get(date, 0), shakes, workout, round(drinks))
 
     def _shakeWithWater(self, log: LoggedFood) -> bool:
         return isShake(log.foodId, self.userId) and addsShakeWater(log.meal)
@@ -195,7 +198,8 @@ class AmbrosiaState:
 
     def historyFiles(self, today: dt.date) -> dict[str, str]:
         """The readable history for the backups and Export CSV (AM5.6): food.csv and days.csv."""
-        dates = (set(self.water) | {log.date for log in self.logs if self._shakeWithWater(log)}
+        dates = (set(self.water) | {log.date for log in self.logs
+                                    if self._shakeWithWater(log) or addsDrinkWater(log, self.drinksFrom)}
                  | {workout.date for workout in self.workouts})
         water = {date: self.dayWater(date, today).totalMl for date in dates}  # with what adds itself (AM12.4)
         return readableFiles(self.logs, water, self.dayKind, self.targetsFor, today)

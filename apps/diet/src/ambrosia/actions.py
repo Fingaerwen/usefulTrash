@@ -13,7 +13,8 @@ from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 
 from ambrosia.rules.bulkCheck import BlockCheck
-from ambrosia.rules.foods import Food, FoodProblem, checkValues, foodRowId, gramsFor, meals, portions
+from ambrosia.rules.foods import (Food, FoodProblem, checkValues, entryUnit, foodRowId, gramsFor, howMuch, meals,
+                                  storedPortion)
 from ambrosia.rules.shake import ShakeValues, checkShake, placeholder, shakeFood, shakeFoodId, withProtein
 from ambrosia.rules.targets import BulkCheckSettings, macroGrams, targetsFromJson
 from ambrosia.state import AmbrosiaState
@@ -79,7 +80,8 @@ class AmbrosiaActions:
     async def logFood(self, date: dt.date, meal: str, food: Food, portion: str, count: float,
                       savedAs: Food | None = None) -> str:
         """Logs what you ate. A food you haven't used before becomes one of your foods in the same save, as savedAs
-        when the log's values differ from the food's (a shake's protein, AM12.3). Returns the log's ID."""
+        when the log's values differ from the food's (a shake's protein, AM12.3). Millilitres on a food per 100 g is
+        kept as grams in ml (AM17.1). Returns the log's ID."""
         if meal not in meals:
             raise ActionRefused("That isn't one of the day's meals.")
         try:
@@ -97,9 +99,10 @@ class AmbrosiaActions:
         values = food.per100
         edits.append(("foodLogs", {
             "id": logId, "userId": self.userId, "deleted": False, "date": date, "meal": meal,
-            "loggedAt": self.clock(), "foodId": foodId, "portion": portion,
-            "portionCount": None if portion == "grams" else round(float(count), 2), "grams": grams,
-            "name": _text(food.name), "brand": _text(food.brand) or None, "unit": food.unit, "kcal": round(values.kcal, 1),
+            "loggedAt": self.clock(), "foodId": foodId, "portion": storedPortion(portion),
+            "portionCount": None if storedPortion(portion) == "grams" else round(float(count), 2), "grams": grams,
+            "name": _text(food.name), "brand": _text(food.brand) or None, "unit": entryUnit(food.unit, portion),
+            "kcal": round(values.kcal, 1),
             "proteinG": round(values.proteinG, 2), "fatG": round(values.fatG, 2), "carbsG": round(values.carbsG, 2)}))
         await self.store.saveRows(edits)
         return logId
@@ -141,14 +144,17 @@ class AmbrosiaActions:
         return saved
 
     async def changeLog(self, logId: str, meal: str, portion: str, count: float) -> None:
-        """Changes how much of a food you ate, or the meal. Servings and packs keep the size they had when logged."""
+        """Changes how much of a food you ate, or the meal. Servings and packs keep the size they had when logged.
+        Millilitres keeps it in ml, anything else in the food's own unit (AM17.1)."""
         row = self.state.row("foodLogs", logId)
         if row is None or row["deleted"]:
             raise ActionRefused("That entry is gone.")
-        if meal not in meals or portion not in portions:
+        if meal not in meals or portion not in howMuch:
             raise ActionRefused("That isn't one of the day's meals.")
+        stored = self.state.foods.get(row["foodId"])
+        unit = entryUnit(stored.unit if stored else row["unit"], portion)
         unitGrams = row["grams"] / row["portionCount"] if row["portion"] != "grams" and row["portionCount"] else None
-        if portion == "grams":
+        if portion in ("grams", "millilitres"):
             grams = count
         elif portion == row["portion"] and unitGrams:
             grams = count * unitGrams
@@ -164,7 +170,8 @@ class AmbrosiaActions:
         if not 0 < grams <= 10_000:
             raise ActionRefused("The amount must be above 0 and at most 10 kg.")
         _checkCount(portion, count)
-        await self.store.saveRows([("foodLogs", dict(row, meal=meal, portion=portion, grams=grams,
+        portion = storedPortion(portion)
+        await self.store.saveRows([("foodLogs", dict(row, meal=meal, portion=portion, grams=grams, unit=unit,
                                                      portionCount=None if portion == "grams" else round(count, 2)))])
 
     # --- The protein shake (AM12.3) ----------------------------------------------------------
@@ -281,5 +288,5 @@ class AmbrosiaActions:
 
 def _checkCount(portion: str, count: float) -> None:
     """A count of servings or packs is kept to 0.01, so it must be at least that."""
-    if portion != "grams" and round(float(count), 2) <= 0:
+    if storedPortion(portion) != "grams" and round(float(count), 2) <= 0:
         raise ActionRefused("A number of servings or packs must be at least 0.01.")

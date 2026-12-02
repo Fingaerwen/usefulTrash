@@ -213,7 +213,8 @@ def BarcodePart(app):
 
 @ft.component
 def AmountScreen(app, model):
-    """How much (AM2.4): grams, servings or part of the pack, what it adds, and the meal. A scanned weighed pack
+    """How much (AM2.4): grams, millilitres on a food per 100 g (AM17.1), servings or part of the pack, what it adds,
+    and the meal. Millilitres offers glasses, cans and bottles: 100, 250, 330 and 500 ml. A scanned weighed pack
     adds Whole pack with its weight from the barcode (AM11.1). Something you logged opens here too (AM12.2), with
     Save and Delete, or only to look at on a day the phone can't edit any more."""
     picked = model.picked
@@ -224,7 +225,8 @@ def AmountScreen(app, model):
         return screen([])
     food = picked.food
     unit = food.unit
-    choices = [("grams", "Grams" if unit == "g" else "Millilitres")]
+    choices = [("grams", "Grams"), ("millilitres", "Millilitres")] if unit == "g" else [("grams", "Millilitres")]
+    inMl = portion == "millilitres" or (portion == "grams" and unit == "ml")  # an amount typed in ml (AM17.1)
     if food.servingG:
         choices.append(("servings", "Servings"))
     if food.packG:
@@ -232,7 +234,7 @@ def AmountScreen(app, model):
 
     def choose(kind: str) -> None:
         setPortion(kind)
-        setTyped({"grams": "100", "servings": "1", "pack": "1"}[kind])
+        setTyped({"grams": "100", "millilitres": "100", "servings": "1", "pack": "1"}[kind])
 
     try:
         count = float(typed.replace(",", "."))
@@ -240,13 +242,15 @@ def AmountScreen(app, model):
         adds = food.per100.scaled(grams)
         addsText = statTile("This entry" if picked.logId else "This adds", f"{adds.kcal:,.0f} kcal",
                             f"P {adds.proteinG:.0f} g · F {adds.fatG:.0f} g · C {adds.carbsG:.0f} g"
-                            + ("" if portion == "grams" else f" · {grams:g} {unit}"), expand=False, size=26)
+                            + ("" if portion in ("grams", "millilitres") else f" · {grams:g} {unit}"),
+                            expand=False, size=26)
     except (ValueError, FoodProblem) as problem:
         count, addsText = None, faint(str(problem) if isinstance(problem, FoodProblem) else "Type a number.")
-    quick = {"grams": [(f"{value} {unit}", str(value)) for value in (50, 100, 150, 200, 250)],
+    quick = {"grams": [(f"{value} g", str(value)) for value in (50, 100, 150, 200, 250)],
+             "millilitres": [(f"{value} ml", str(value)) for value in (100, 250, 330, 500)],  # glasses, cans, bottles
              "servings": [(f"{value}", str(value)) for value in (1, 2, 3)],
              "pack": [(packText(value).replace(" of the pack", "").replace(" the pack", ""), f"{value:g}")
-                      for value in (0.25, 0.5, 1)]}[portion]
+                      for value in (0.25, 0.5, 1)]}["millilitres" if inMl else portion]
     quickPills = [pill(text, typed == value, on_click=lambda e, value=value: setTyped(value)) for text, value in quick]
     if picked.weighedG:  # a weighed pack's weight from its barcode, only when you tap it (AM11.1)
         weighed = f"{picked.weighedG:g}"
@@ -279,7 +283,7 @@ def AmountScreen(app, model):
         quiet(dayText(picked.date), size=14) if picked.logId else ft.Container(visible=False),
         Notice(app, model),
         segments(choices, portion, choose) if len(choices) > 1 else ft.Container(visible=False),
-        field({"grams": "Grams" if unit == "g" else "Millilitres", "servings": "Servings",
+        field({"grams": "Grams" if unit == "g" else "Millilitres", "millilitres": "Millilitres", "servings": "Servings",
                "pack": "Packs (0.5 = half)"}[portion], typed,
               lambda e: setTyped(e.control.value)),
         ft.Row(quickPills, spacing=6, wrap=True),

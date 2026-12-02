@@ -10,18 +10,21 @@ from ambrosia.rules.targets import DayTargets
 
 shakeWaterMl = 600  # each protein shake comes with this much water (AM12.4)
 workoutWaterMl = 1300  # drunk at a finished Talon workout that counts (AM12.4)
+drinkWaterFrom: dt.date | None = None  # Drinks add water on days from Ambrosia 0.4-alpha's release day on, written in
+# on that day (AM17.3, docs/setup.md 11). None until then: no Drink adds water anywhere
 
 
 @dataclass(frozen=True, slots=True)
 class DayWater:
     """A day's water and where it comes from (AM12.4): what you added with +250 ml or the pencil, 600 ml for each
-    protein shake that day outside Workout (AM15.3), and 1.3 L when Talon has a finished workout that counts. Only
-    what you added is stored, the rest is worked out, so a deleted shake or workout takes its water with it
-    (AM12.5)."""
+    protein shake that day outside Workout (AM15.3), 1.3 L when Talon has a finished workout that counts, and the
+    Drinks' ml (AM17.2). Only what you added is stored, the rest is worked out, so a deleted shake, drink or workout
+    takes its water with it (AM12.5)."""
 
     byHandMl: int = 0
     shakes: int = 0
     workout: bool = False
+    drinksMl: int = 0
 
     @property
     def shakesMl(self) -> int:
@@ -33,7 +36,7 @@ class DayWater:
 
     @property
     def totalMl(self) -> int:
-        return self.byHandMl + self.shakesMl + self.workoutMl
+        return self.byHandMl + self.shakesMl + self.workoutMl + self.drinksMl
 
 
 @dataclass(frozen=True, slots=True)

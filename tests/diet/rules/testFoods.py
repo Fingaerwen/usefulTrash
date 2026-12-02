@@ -10,14 +10,18 @@ from ambrosia.rules.foods import (
     FoodProblem,
     LoggedFood,
     Values,
+    addsDrinkWater,
     amountText,
     byMeal,
     checkValues,
     dayTotal,
+    entryUnit,
     foodRowId,
+    givenAs,
     gramsFor,
     mealsToCopy,
     searchYourFoods,
+    storedPortion,
     yourFoods,
 )
 from usefulTestKit import userA, userB
@@ -179,4 +183,45 @@ def testMealsToCopyLooksBack14DaysAndShowsTheSameMealOnce():
     logs.append(logged(twin, 150, "lunch", at(12, day=day(9)), "twin", day(9)))
     assert [(meal.date, meal.meal) for meal in mealsToCopy(logs, day(10), "lunch")] == [(day(10), "breakfast"),
                                                                                        (day(2), "breakfast")]
+
+
+# --- Millilitres and Drinks (AM17) ----------------------------------------------------------------
+
+def testMillilitresOnAFoodPer100GramsCountsOneMlAsOneGram():
+    """AM17.1: kept as grams in ml, so the cloud needs nothing new. Anything else keeps the food's own unit."""
+    assert gramsFor(chicken, "millilitres", 330) == 330.0
+    assert (entryUnit("g", "millilitres"), storedPortion("millilitres")) == ("ml", "grams")
+    assert (entryUnit("g", "grams"), entryUnit("ml", "grams"), entryUnit("ml", "servings")) == ("g", "ml", "ml")
+    assert storedPortion("servings") == "servings"
+
+
+def testAnEntryInMlOfAFoodPer100GramsOpensAsMillilitres():
+    assert givenAs("grams", "ml", "g") == "millilitres"
+    assert givenAs("grams", "ml", "ml") == "grams"  # a food per 100 ml: its own Millilitres
+    assert givenAs("grams", "g", "g") == "grams" and givenAs("servings", "ml", "g") == "servings"
+
+
+def drink(per100: Values, unit: str = "ml", meal: str = "lunch", date: dt.date = monday) -> LoggedFood:
+    return LoggedFood("l1", date, meal, dt.datetime(2026, 10, 26, 12, tzinfo=dt.UTC), "f1", "x", per100, 330.0,
+                      unit=unit)
+
+
+def testADrinkIsAnEntryInMlWithAlmostNoProteinOrFat():
+    """AM17.2: sodas, energy drinks and coffee add their ml to water, milk doesn't."""
+    cola, energy, coffee = Values(42, 0.06, 0), Values(45, 0.4, 0), Values(2, 0.31, 0.08)
+    milk, appleJuice = Values(46, 3.0, 1.5), Values(44, 0.16, 0.5)  # Fineli's: 0.5 g fat is too much
+    for per100 in (cola, energy, coffee):
+        assert addsDrinkWater(drink(per100), monday)
+    for per100 in (milk, appleJuice):
+        assert not addsDrinkWater(drink(per100), monday)
+    assert not addsDrinkWater(drink(cola, unit="g"), monday)  # in grams it's food
+
+
+def testADrinkAddsNoWaterUnderWorkoutOrBeforeItsFirstDay():
+    """AM17.2 like the shake (AM15.3), and AM17.3: from Ambrosia 0.4's release day on, none before it's set."""
+    cola = Values(42, 0, 0)
+    assert not addsDrinkWater(drink(cola, meal="workout"), monday)
+    assert not addsDrinkWater(drink(cola), monday + dt.timedelta(days=1))
+    assert addsDrinkWater(drink(cola, date=monday + dt.timedelta(days=1)), monday)
+    assert not addsDrinkWater(drink(cola), None)
 

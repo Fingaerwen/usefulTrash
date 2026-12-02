@@ -241,12 +241,15 @@ def LogRow(app, entry: LoggedFood, editable: bool):
 
 
 def waterSources(water: DayWater) -> str:
-    """What adds itself to a day's water (AM12.4): "1,300 ml from your Talon workout · 600 ml from a shake"."""
+    """What adds itself to a day's water (AM12.4, AM17.2): "1,300 ml from your Talon workout · 600 ml from a shake ·
+    330 ml from drinks"."""
     parts = []
     if water.workout:
         parts.append(f"{water.workoutMl:,} ml from your Talon workout")
     if water.shakes:
         parts.append(f"{water.shakesMl:,} ml from " + ("a shake" if water.shakes == 1 else f"{water.shakes} shakes"))
+    if water.drinksMl:
+        parts.append(f"{water.drinksMl:,} ml from drinks")
     return " · ".join(parts)
 
 
@@ -254,8 +257,8 @@ def waterSources(water: DayWater) -> str:
 def WaterCard(app, day: DayView):
     """The day's water (AM2.6): +250 ml a tap, and the pencil sets what you added, to fix a mistake. The pencil's
     field opens in the card's own row, where you tapped, and takes the focus, so the phone keeps it in view above
-    the keyboard (it used to open in a row below, under the tab bar). Shakes and Talon's finished workout add their
-    water by themselves (AM12.4), shown under the total."""
+    the keyboard (it used to open in a row below, under the tab bar). Shakes, Talon's finished workout and Drinks add
+    their water by themselves (AM12.4, AM17.2), shown under the total."""
     setting, setSetting = ft.use_state(False)
     typed, setTyped = ft.use_state("")
     water = day.water or DayWater(day.waterMl)

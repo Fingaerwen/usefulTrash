@@ -18,7 +18,10 @@ from usefulShared.tables import idNamespace
 
 meals = ("workout", "breakfast", "lunch", "dinner", "snacks")  # AM2.5, in the day's order. workout from 006 (AM15.1)
 mealNames = {"workout": "Workout", "breakfast": "Breakfast", "lunch": "Lunch", "dinner": "Dinner", "snacks": "Snacks"}
-portions = ("grams", "servings", "pack")  # AM2.4: grams, servings, or part of the pack
+portions = ("grams", "servings", "pack")  # AM2.4: grams, servings, or part of the pack, as stored
+millilitres = "millilitres"  # How much's Millilitres on a food per 100 g (AM17.1): stored as grams in ml, 1 ml = 1 g
+howMuch = ("grams", millilitres, "servings", "pack")  # the ways How much offers to say an amount
+drinkBelowG = 0.5  # a Drink has less protein and less fat than this per 100 ml: sodas and energy drinks, not milk (AM17.2)
 # fineli and sKaupat from cloud upgrade 005 (AM13.3, AM13.5). usda only for foods saved before Fineli replaced it.
 sources = ("openFoodFacts", "sKaupat", "fineli", "usda", "label")
 maxGrams = 10_000.0  # one entry. More is a typing mistake
@@ -34,6 +37,13 @@ def addsShakeWater(meal: str) -> bool:
     """A shake brings its 600 ml of water (AM12.4), except under Workout, where the workout's own 1.3 L already
     covers what's drunk with it (AM15.3)."""
     return meal != "workout"
+
+
+def addsDrinkWater(entry: "LoggedFood", drinksFrom: dt.date | None) -> bool:
+    """A Drink adds its ml to the day's water (AM17.2): an entry in ml with almost no protein or fat per 100 ml, not
+    under Workout (like the shake, AM15.3), on a day from drinksFrom on (AM17.3). None: no day yet."""
+    return (drinksFrom is not None and entry.date >= drinksFrom and entry.unit == "ml" and addsShakeWater(entry.meal)
+            and entry.per100.proteinG < drinkBelowG and entry.per100.fatG < drinkBelowG)
 
 
 class FoodProblem(ValueError):
@@ -125,13 +135,14 @@ def checkValues(values: Values) -> None:
 # --- Amounts -------------------------------------------------------------------------------------
 
 def gramsFor(food: Food, portion: str, count: float) -> float:
-    """The grams (ml for a drink) an amount stands for: grams as typed, servings times the serving size, or a
-    part of the pack (0.5 = half). Rounded to 0.1 g. Raises FoodProblem when it can't be worked out."""
-    if portion not in portions:
+    """The grams (ml for a drink) an amount stands for: grams or millilitres as typed (1 ml counts as 1 g), servings
+    times the serving size, or a part of the pack (0.5 = half). Rounded to 0.1 g. Raises FoodProblem when it can't be
+    worked out."""
+    if portion not in howMuch:
         raise FoodProblem("That isn't a way to say how much.")
     if not isinstance(count, (int, float)) or isinstance(count, bool) or not math.isfinite(count) or count <= 0:
         raise FoodProblem("The amount must be a number above 0.")
-    if portion == "grams":
+    if portion in ("grams", millilitres):
         grams = float(count)
     elif portion == "servings":
         if not food.servingG:
@@ -147,6 +158,22 @@ def gramsFor(food: Food, portion: str, count: float) -> float:
     if grams > maxGrams:
         raise FoodProblem(f"That's over {maxGrams / 1000:.0f} kg in one go: check the amount.")
     return grams
+
+
+def entryUnit(foodUnit: str, portion: str) -> str:
+    """The unit an entry is kept in: ml when typed in Millilitres (AM17.1), else the food's own."""
+    return "ml" if portion == millilitres else foodUnit
+
+
+def storedPortion(portion: str) -> str:
+    """How an amount is stored: Millilitres is kept as grams, in ml (the cloud knows grams, servings and pack)."""
+    return "grams" if portion == millilitres else portion
+
+
+def givenAs(portion: str, unit: str, foodUnit: str) -> str:
+    """How an entry's amount was given, for How much and Recent's one tap: Millilitres for one kept in ml whose food
+    is per 100 g (AM17.1), else as stored."""
+    return millilitres if portion == "grams" and unit == "ml" and foodUnit == "g" else portion
 
 
 def amountText(grams: float, unit: str = "g", portion: str = "grams", count: float | None = None) -> str:

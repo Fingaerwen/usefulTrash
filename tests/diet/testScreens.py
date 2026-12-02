@@ -539,3 +539,67 @@ def testANightFinishSaysThereIsNoReminder(loop):
     press(find(drawn(app), "Finish Lunch: now is when you finished it"))
     assert "Next meal 23:30, no cooking reminder at night" in visibleTexts(drawn(app))
 
+
+
+def colaPicked(app, loop):
+    """Fineli's average cola, per 100 g, on How much."""
+    app.openAdd("lunch")
+    loop.run_until_complete(app.search("cola"))
+    app.pick(next(found.food for found in app.model.results.generic if found.title == "Soft drink, cola, average"))
+
+
+def pillTexts(root) -> list[str]:
+    return [label(control.content) for control in walk(root) if type(control).__name__ == "Container"
+            and isinstance(control.content, BaseControl) and control.on_click is not None]
+
+
+def testMillilitresNextToGramsWithGlassesCansAndBottles(loop):
+    """AM17.1: a food per 100 g gets Millilitres next to Grams, offering 100, 250, 330 and 500 ml."""
+    app = makeApp()
+    colaPicked(app, loop)
+    drawn(app)
+    root = draw(AmountScreen, app, app.model)
+    assert pillTexts(root)[:7] == ["Grams", "Millilitres", "50 g", "100 g", "150 g", "200 g", "250 g"]
+    press(pillNamed(root, "Millilitres"))
+    redraw(root)
+    [amount] = [control for control in walk(root) if type(control).__name__ == "TextField"]
+    assert amount.label == "Millilitres" and amount.value == "100"
+    assert pillTexts(root)[:6] == ["Grams", "Millilitres", "100 ml", "250 ml", "330 ml", "500 ml"]
+    press(pillNamed(root, "330 ml"))
+    redraw(root)
+    texts = visibleTexts(root)
+    assert "147 kcal" in texts and not any("330 g" in text for text in texts)  # Fineli's 44.5 kcal a 100 g
+    press(find(root, "Add to Lunch", "Button"))
+    [log] = [row for row in app.rows["foodLogs"].values() if not row["deleted"]]
+    assert (log["grams"], log["unit"], log["portion"]) == (330.0, "ml", "grams")
+
+
+def testAFoodPer100MlUsesTheSameMillilitres(loop):
+    """Foods per 100 ml keep Millilitres in place of Grams, now with the same 100 to 500 ml."""
+    clock = FakeClock(dt.datetime(2026, 10, 26, 11, 0, tzinfo=dt.UTC))
+    juice = {"code": "6408430000012", "product_name": "Appelsiinitäysmehu", "brands": "Valio",
+             "product_quantity_unit": "ml",
+             "nutriments": {"energy-kcal_100g": 45, "proteins_100g": 0.7, "fat_100g": 0, "carbohydrates_100g": 9.5}}
+    app = StandInApp(userA, clock, lambda: clock().date(), "phone", products={"6408430000012": juice})
+    app.openAdd("breakfast")
+    loop.run_until_complete(app.useBarcode("6408430000012"))
+    root = draw(AmountScreen, app, app.model)
+    [amount] = [control for control in walk(root) if type(control).__name__ == "TextField"]
+    assert amount.label == "Millilitres"
+    assert pillTexts(root)[:4] == ["100 ml", "250 ml", "330 ml", "500 ml"] and "Grams" not in pillTexts(root)
+
+
+def testTheWaterCardSaysWhatTheDrinksAdded(loop):
+    """AM17.2: "330 ml from drinks" beside the shake's line, on the card and in the pencil's editor."""
+    from ambrosia.screens.today import WaterCard
+
+    app = makeApp()
+    app.state.drinksFrom = dt.date(2026, 10, 26)
+    app.openAdd("breakfast")
+    app.openShake()
+    loop.run_until_complete(app.saveShakeEntry(24, "breakfast"))
+    colaPicked(app, loop)
+    loop.run_until_complete(app.saveAmount("millilitres", 330, "lunch"))
+    card = draw(WaterCard, app, app.model.today)
+    assert "930 ml" in visibleTexts(card) and "600 ml from a shake · 330 ml from drinks" in visibleTexts(card)
+    everyScreen(app, loop)

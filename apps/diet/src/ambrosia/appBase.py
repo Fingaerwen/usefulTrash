@@ -21,6 +21,7 @@ from ambrosia.rules.foods import (
     PastMeal,
     UsedFood,
     Values,
+    givenAs,
     mealsOn,
     mealsToCopy,
     searchYourFoods,
@@ -370,9 +371,10 @@ class AmbrosiaBase:
             return
         count = last.portionCount if last.portion != "grams" and last.portionCount else last.grams
         date = self.model.addDate or self.localToday()
+        portion = givenAs(last.portion, last.unit, found.food.unit)  # Millilitres again for a drink typed in ml
         work = (self.actions.logShake(date, self.model.addMeal, loggedProtein(last))
                 if isShake(found.food.foodId, self.userId) else  # the same flavour again (AM12.3)
-                self.actions.logFood(date, self.model.addMeal, found.food, last.portion, count))
+                self.actions.logFood(date, self.model.addMeal, found.food, portion, count))
         if await self._act(work):
             self.model.screen = "history" if self.model.historyDay is not None else "main"
 
@@ -416,11 +418,12 @@ class AmbrosiaBase:
         unitGrams = entry.grams / entry.portionCount if entry.portion != "grams" and entry.portionCount else None
         servingG = unitGrams if entry.portion == "servings" else stored.servingG if stored else None
         packG = unitGrams if entry.portion == "pack" else stored.packG if stored else None
+        unit = stored.unit if stored else entry.unit
         food = Food(entry.foodId, stored.source if stored else "label", entry.name, entry.per100, entry.brand,
-                    unit=entry.unit, servingG=servingG, packG=packG)
+                    unit=unit, servingG=servingG, packG=packG)
         count = entry.portionCount if entry.portion != "grams" and entry.portionCount else entry.grams
-        self.model.picked = Picked(food, entry.meal, entry.date, entry.portion, count, None, entry.logId,
-                                   not editable)
+        self.model.picked = Picked(food, entry.meal, entry.date, givenAs(entry.portion, entry.unit, unit), count, None,
+                                   entry.logId, not editable)
         self.model.notice = ""
         self.model.screen = "amount"
 

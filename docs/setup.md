@@ -358,6 +358,9 @@ Your sprint from 2026-11-30 (`apps/diet/docs/plan.md` AM14, section 4m):
   The top of Today says the next meal, the newest finish plus Between meals from your targets file, and the phone
   sends **Start cooking** an hour before it, none from 22:00 to 07:00 (AM16, built at max effort). It needs a targets
   file with Between meals (`mealGapMin`), which your Claude project writes from the brief of 30 Nov.
+- **Millilitres and Drinks:** How much has Millilitres next to Grams on every food per 100 g, with 100, 250, 330 and
+  500 ml to tap. A Drink, an entry in ml with almost no protein or fat like a soda or an energy drink, adds its ml to
+  the day's water from release day on, except under Workout (AM17). Milk doesn't.
 
 Workout needs cloud upgrade 006, since the cloud only takes the four meals it knows, and 006 also adds the table for
 finish times. Talon 0.6 and Ambrosia 0.3 keep syncing after it, since they don't know that table and leave it alone. Ambrosia 0.3 doesn't know the Workout meal though, so update the
@@ -372,11 +375,14 @@ in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3.
    `cloud/006_ambrosiaWorkoutMeal.sql` (on GitHub: "Copy raw file") → Run. The last line says `upgrade 006 done`.
    It lets a food entry's meal be workout, adds the table for finish times and raises the schema number. It changes
    no entry you have.
-4. I run `python3 tools/buildRelease.py ambrosia --cloudReady` (section 5): the checks, the signed APK, the tag
+4. **The drinks' first day:** I write the release day into `drinkWaterFrom` in
+   `apps/diet/src/ambrosia/rules/today.py`, run the tests, and commit and push it (AM17.3). Until then no Drink adds
+   water.
+5. I run `python3 tools/buildRelease.py ambrosia --cloudReady` (section 5): the checks, the signed APK, the tag
    `ambrosia-v0.4-alpha` and the site with Ambrosia's new PC view. Talon's PC view stays as it is.
-5. You create the release on GitHub from the link it prints: `Ambrosia 0.4-alpha`, not a pre-release, with
-   `Ambrosia-0.4-alpha.apk`. Obtainium picks it up as an update. If you publish it before step 4 runs, that's fine
-   now: the script picks up the tag GitHub made (RL5.1).
+6. You create the release on GitHub from the link it prints: `Ambrosia 0.4-alpha`, not a pre-release, with
+   `Ambrosia-0.4-alpha.apk`. Obtainium picks it up as an update. If you publish it before step 5 runs, that's fine
+   as long as step 4's commit is pushed first: the script picks up the tag GitHub made (RL5.1).
 
 **Then on the phone** (anything that looks wrong: ⋮ → Problems → **Copy**, and paste it to me):
 1. **The update:** ⋮ → Problems says `Ambrosia 0.4-alpha · schema 6`, with the same data and still signed in.
@@ -408,4 +414,9 @@ in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3.
 14. **The PC view:** a meal finished on the phone shows its time there after a sync, and Finish meal works there
    too. One finished on the PC moves the phone's reminder the next time Ambrosia opens on the phone.
 15. **Yesterday:** the day strip's earlier days show their finish times without Undo.
+16. **Millilitres:** search a drink from Fineli, like `cola`. How much shows **Grams** and **Millilitres**, and
+   Millilitres offers 100, 250, 330 and 500 ml. Add 330 ml: the entry says `330 ml`.
+17. **Drinks:** after step 16 the water card says `330 ml from drinks` and its total went up by 330 ml. Scan a soda
+   or an energy drink and it adds its ml too, however you give the amount. Milk in ml adds none, and nor does a drink
+   under Workout. Days before the release keep their water.
 

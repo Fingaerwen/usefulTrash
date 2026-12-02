@@ -18,8 +18,9 @@ a list of problems the user pastes back to you.
   the bulk check made to them. Before importing, the app shows the user the current targets (with any changes)
   next to the new ones, so the user can tell you what they were.
 - **Water** is optional: a daily target in ml, for the whole day's water. Some of it adds itself: 600 ml for each
-  protein shake logged that day outside the Workout meal, and 1.3 L on a day with a finished Talon workout. The user
-  adds the rest by hand.
+  protein shake logged that day outside the Workout meal, 1.3 L on a day with a finished Talon workout, and the ml of
+  each drink with almost no protein or fat (sodas, energy drinks, black coffee) logged outside the Workout meal. Milk
+  and other drinks with protein or fat count as food only. The user adds the rest by hand.
 - **The meal gap** is optional: `mealGapMin`, the minutes from finishing a meal to the next one. The user taps
   Finish meal when they're done eating, the app shows the next meal at that moment plus the gap, and an hour before
   it the phone reminds them to start cooking, except overnight (22:00 to 07:00). Finishing another meal moves both.

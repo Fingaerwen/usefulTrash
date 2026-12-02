@@ -31,7 +31,8 @@ Used to be called Gym Tracker, and Talos for a while.
 - Food comes from Fineli (Finland's food database), Open Food Facts, S-kaupat, barcode scans and my own foods.
   There's a premade **protein shake** and **Copy a meal**.
 - Water adds itself: 600 ml for each shake outside the Workout meal and 1.3 L once a Talon workout is finished. I add
-  the rest by hand.
+  the rest by hand. From 0.4-alpha, **drinks** add their ml too: sodas, energy drinks and the like logged in ml, not
+  milk, not under Workout. How much has **Millilitres** next to Grams on every food. Built, not released yet.
 - An evening reminder at 20:00 of the kcal and protein left today.
 - **Targets** come from my gym project as a targets file, written to the brief `apps/diet/plans/targetsFormat.md`.
   A weekly **bulk or cut check** compares my Friday weigh-ins from Talon and suggests calorie changes.
@@ -77,5 +78,5 @@ this time.
 
 Talon, Ambrosia, the PC view, the phone, Today, Week, Targets, History, Backup, the day strip, the meal cards, Finish
 meal, the next meal, Between meals, the cooking reminder, the evening reminder, Copy a meal, the protein shake, the
-water card, the bulk check (the cut check on a cut), the rest timer, the how-to, weigh-ins, the training plan or plan
+water card, drinks, Millilitres, the bulk check (the cut check on a cut), the rest timer, the how-to, weigh-ins, the training plan or plan
 file, the targets file, the gym project, ⋮ → Problems.

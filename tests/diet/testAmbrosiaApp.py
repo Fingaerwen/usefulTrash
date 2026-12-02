@@ -819,3 +819,135 @@ def testFinishingAMealThatIsntOneIsRefused(clock):
     app = makeApp(clock)
     run(app.finishMeal(monday, "brunch"))
     assert app.model.notice == "That isn't one of the day's meals." and "mealFinishes" not in app.rows
+
+
+# --- Millilitres and Drinks (AM17) ----------------------------------------------------------------
+
+cola = {"code": "5449000000996", "product_name": "Coca-Cola", "brands": "Coca-Cola", "product_quantity": 330,
+        "product_quantity_unit": "ml", "serving_quantity": 330,
+        "nutriments": {"energy-kcal_100g": 42, "proteins_100g": 0, "fat_100g": 0, "carbohydrates_100g": 10.6}}
+milk = {"code": "6408430000258", "product_name": "Kevytmaito", "brands": "Valio", "product_quantity": 1000,
+        "product_quantity_unit": "ml",
+        "nutriments": {"energy-kcal_100g": 39, "proteins_100g": 3.5, "fat_100g": 1.5, "carbohydrates_100g": 3.7}}
+
+
+def drinksApp(clock, drinksFrom=monday, **options):
+    """The app with a can of cola and a carton of milk to scan, Drinks adding water from drinksFrom on."""
+    app = StandInApp(userA, clock, lambda: clock().date(), "phone",
+                     products={"5449000000996": cola, "6408430000258": milk}, **options)
+    app.state.drinksFrom = drinksFrom
+    app.refresh()
+    return app
+
+
+def logFineliCola(app, meal, portion="millilitres", count=330):
+    """Fineli's average cola, per 100 g, in Millilitres."""
+    app.openAdd(meal)
+    run(app.search("cola"))
+    results = app.model.results
+    found = next(found for found in (*results.yours, *results.generic) if found.title == "Soft drink, cola, average")
+    app.pick(found.food)
+    run(app.saveAmount(portion, count, meal))
+
+
+def testMillilitresOnAFoodPer100GramsIsKeptInMl(clock):
+    """AM17.1: 1 ml counts as 1 g, kept as grams in ml, so the cloud needs nothing new."""
+    app = drinksApp(clock)
+    logFineliCola(app, "lunch")
+    [log] = live(app, "foodLogs")
+    assert (log["portion"], log["portionCount"], log["grams"], log["unit"]) == ("grams", None, 330.0, "ml")
+    [entry] = app.model.today.meals["lunch"]
+    assert entry.amount == "330 ml" and app.model.today.eaten.kcal == pytest.approx(log["kcal"] * 3.3)
+
+
+def testADrinkAddsItsMlToTheDaysWater(clock):
+    """AM17.2: an entry in ml with almost no protein or fat. Deleted, it takes its water with it."""
+    app = drinksApp(clock)
+    logFineliCola(app, "lunch")
+    water = app.model.today.water
+    assert (water.drinksMl, water.totalMl, app.model.today.waterMl) == (330, 330, 330)
+    run(app.addWater())
+    assert app.model.today.waterMl == 580 and app.state.water[app.localToday()] == 250  # only what you added
+    app.openLog(app.model.today.meals["lunch"][0])
+    run(app.deleteOpened())
+    assert app.model.today.waterMl == 250
+
+
+def testAScannedCanCountsHoweverItsAmountIsGivenAndMilkDoesnt(clock):
+    app = drinksApp(clock)
+    app.openAdd("snacks")
+    run(app.useBarcode("5449000000996"))
+    assert app.model.picked.portion == "servings"  # the can
+    run(app.saveAmount("servings", 1, "snacks"))
+    app.openAdd("snacks")
+    run(app.useBarcode("6408430000258"))
+    run(app.saveAmount("grams", 250, "snacks"))  # its Millilitres, the label being per 100 ml
+    assert {row["name"]: row["unit"] for row in live(app, "foodLogs")} == {"Coca-Cola": "ml", "Kevytmaito": "ml"}
+    assert app.model.today.water.drinksMl == 330
+
+
+def testADrinkInGramsOrUnderWorkoutAddsNoWater(clock):
+    app = drinksApp(clock)
+    logFineliCola(app, "lunch", "grams", 330)
+    logFineliCola(app, "workout")
+    assert app.model.today.water.drinksMl == 0
+    app.openLog(app.model.today.meals["workout"][0])
+    run(app.saveAmount("millilitres", 330, "breakfast"))  # moved out of Workout it adds its ml
+    assert app.model.today.water.drinksMl == 330
+
+
+def testDrinksAddNoWaterBeforeTheirFirstDay(clock):
+    """AM17.3: Drinks add water from Ambrosia 0.4's release day on. Days before keep their water, and before that
+    day is set no Drink adds any."""
+    app = drinksApp(clock, drinksFrom=monday + dt.timedelta(days=1))
+    logFineliCola(app, "lunch")
+    assert app.model.today.water.drinksMl == 0
+    app.state.drinksFrom = None
+    app.refresh()
+    assert app.model.today.water.drinksMl == 0
+    app.state.drinksFrom = monday
+    app.refresh()
+    assert app.model.today.water.drinksMl == 330
+
+
+def testAnEntryInMillilitresOpensAsMillilitresAndCanGoBackToGrams(clock):
+    app = drinksApp(clock)
+    logFineliCola(app, "lunch")
+    app.openLog(app.model.today.meals["lunch"][0])
+    assert (app.model.picked.portion, app.model.picked.count, app.model.picked.food.unit) == ("millilitres", 330, "g")
+    run(app.saveAmount("millilitres", 500, "lunch"))
+    [log] = live(app, "foodLogs")
+    assert (log["grams"], log["unit"]) == (500.0, "ml") and app.model.today.water.drinksMl == 500
+    app.openLog(app.model.today.meals["lunch"][0])
+    run(app.saveAmount("grams", 200, "lunch"))
+    [log] = live(app, "foodLogs")
+    assert (log["portion"], log["grams"], log["unit"]) == ("grams", 200.0, "g") and app.model.today.water.drinksMl == 0
+
+
+def testRecentLogsADrinkInMillilitresAgain(clock):
+    app = drinksApp(clock)
+    logFineliCola(app, "lunch")
+    clock.advance(hours=6)
+    app.openAdd("snacks")
+    [recent] = app.model.recent
+    run(app.again(recent))
+    assert [row["unit"] for row in live(app, "foodLogs")] == ["ml", "ml"]
+    assert app.model.today.water.drinksMl == 660
+
+
+def testCopyAMealBringsItsDrinksWater(clock):
+    app = drinksApp(clock)
+    logFineliCola(app, "lunch")
+    app.openAdd("dinner")
+    app.openCopy()
+    [past] = app.model.copyMeals
+    run(app.copyMeal(past))
+    assert app.model.today.water.drinksMl == 660
+
+
+def testTheReadableHistoryHasTheDrinksWater(clock):
+    """days.csv's water has the Drinks too, and a day with only a drink is there."""
+    app = drinksApp(clock)
+    logFineliCola(app, "lunch")
+    days = app.state.historyFiles(clock().date())["days.csv"].splitlines()
+    assert days[1].startswith(f"{monday},") and days[1].endswith(",330")
