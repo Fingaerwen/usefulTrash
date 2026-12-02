@@ -9,10 +9,11 @@ repos:
         language: system
         pass_filenames: true
       # detect-secrets guesses (entropy, keywords). This hook blocks the exact secret formats this project
-      # can meet, every time: a Supabase secret key, a Google OAuth client secret, any private key block.
+      # can meet, every time: a Supabase secret key, a Google OAuth client secret, any private key block, and a
+      # GitHub token like the one gh holds for the releases (RL6.1).
       # Uses pre-commit's built-in "pygrep", so nothing is downloaded. The patterns can't match their own
       # text below (the character after each prefix is "[", which isn't allowed). Review F5.
       - id: block-known-secret-formats
-        name: block known secret formats (Supabase secret, Google client secret, private keys)
+        name: block known secret formats (Supabase secret, Google client secret, private keys, GitHub tokens)
         language: pygrep
-        entry: '(sb_secret_[A-Za-z0-9_-]{10,}|GOCSPX-[A-Za-z0-9_-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----)'
+        entry: '(sb_secret_[A-Za-z0-9_-]{10,}|GOCSPX-[A-Za-z0-9_-]{10,}|-----BEGIN [A-Z ]*PRIVATE KEY-----|github_pat_[A-Za-z0-9_]{20,}|gh[pousr]_[A-Za-z0-9]{30,})'
