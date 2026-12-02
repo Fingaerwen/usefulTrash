@@ -25,6 +25,9 @@ import java.util.Locale
  * So have Ambrosia's evening reminder of the food left today (AM14.3) and its cooking reminder (AM16): each a
  * moment slot, one-off at a set moment, replaced by every new one, kept until it goes off so a reboot before then
  * sets it again, in its own channel.
+ * Talon's workout shake reminder (NT1.4) repeats too, at 04:30 on the days its training plan has a session, which
+ * the app sends as a short text (from each date on, the ISO weekdays). Its slot keeps them, so a reboot or an
+ * update sets the next one again without the app.
  */
 object WeighInScheduler {
     private const val channelId = "weighIn"
@@ -40,6 +43,10 @@ object WeighInScheduler {
     const val restRequestCode = 5005
     const val restChannelId = "rest"
     const val restChannelName = "Rest timer"
+    const val shakeRequestCode = 5008
+    const val shakeChannelId = "workoutShake"
+    const val shakeChannelName = "Workout shake"
+    private const val shakePrefsName = "weighInNotifyShake"
     const val extraTitle = "title"
     const val extraBody = "body"
     const val extraKind = "kind"
@@ -49,6 +56,7 @@ object WeighInScheduler {
     const val kindRest = "rest"
     const val kindLeft = "left"
     const val kindCook = "cook"
+    const val kindShake = "shake"
 
     /** A moment slot: one notification at a set moment, replaced by each new one, kept until it goes off. */
     class MomentSlot(
@@ -95,8 +103,50 @@ object WeighInScheduler {
         return target
     }
 
-    private fun prefsFor(context: Context, kind: String) =
-        context.getSharedPreferences(if (kind == kindDaily) dailyPrefsName else prefsName, Context.MODE_PRIVATE)
+    /**
+     * The shake slot's days as the app sends them (NT1.4): `2026-11-30:1,2,3,4,5,6;2026-12-03:1,2,3,4,5`, from each
+     * date on the ISO weekdays (1 = Monday … 7 = Sunday) with a session. Oldest date first. Unreadable parts are left out.
+     */
+    fun parseShakeDays(text: String): List<Pair<String, Set<Int>>> =
+        text.split(";").mapNotNull { part ->
+            val pieces = part.split(":", limit = 2)
+            if (pieces.size != 2 || pieces[0].length != 10) null
+            else pieces[0] to pieces[1].split(",").mapNotNull { it.trim().toIntOrNull() }.filter { it in 1..7 }.toSet()
+        }.sortedBy { it.first }
+
+    /**
+     * First moment at hour:minute strictly after [afterMillis] on a day with a session (local time, DST-safe), or null
+     * if there's none within a year. Each day follows the latest date that has started by then. A day before the
+     * first date has no session.
+     */
+    fun nextShakeTrigger(days: List<Pair<String, Set<Int>>>, hour: Int, minute: Int, afterMillis: Long): Calendar? {
+        val after = Calendar.getInstance().apply { timeInMillis = afterMillis }
+        val dateText = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        for (ahead in 0..366) {
+            val target = (after.clone() as Calendar).apply {
+                set(Calendar.HOUR_OF_DAY, hour)
+                set(Calendar.MINUTE, minute)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+                add(Calendar.DAY_OF_YEAR, ahead)
+            }
+            if (!target.after(after)) continue
+            val date = dateText.format(target.time)
+            val weekdays = days.lastOrNull { it.first <= date }?.second ?: continue
+            val isoWeekday = (target.get(Calendar.DAY_OF_WEEK) + 5) % 7 + 1 // Calendar.SUNDAY(1)..SATURDAY(7) -> ISO 7, 1..6
+            if (isoWeekday in weekdays) return target
+        }
+        return null
+    }
+
+    private fun prefsFor(context: Context, kind: String) = context.getSharedPreferences(
+        when (kind) {
+            kindDaily -> dailyPrefsName
+            kindShake -> shakePrefsName
+            else -> prefsName
+        },
+        Context.MODE_PRIVATE,
+    )
 
     /** Records that the alarm planned for "nextMillis" has just gone off (it must never fire twice). */
     fun markFired(context: Context, kind: String) {
@@ -274,6 +324,55 @@ object WeighInScheduler {
         val alarmManager = context.getSystemService(AlarmManager::class.java)
         alarmManager.cancel(alarmIntent(context, dailyRequestCode, "", "", kindDaily))
         prefsFor(context, kindDaily).edit().clear().apply()
+    }
+
+    /** Remembers Talon's workout shake reminder (NT1.4) so it can be restored after reboot/update. */
+    fun saveShake(context: Context, days: String, hour: Int, minute: Int, title: String, body: String) {
+        prefsFor(context, kindShake).edit()
+            .putBoolean("enabled", true)
+            .putString("days", days)
+            .putInt("hour", hour)
+            .putInt("minute", minute)
+            .putString("title", title)
+            .putString("body", body)
+            .apply()
+    }
+
+    /**
+     * Schedules the next workout shake alarm from the saved settings, after now and after the one that last fired.
+     * Returns its time, or null if none is saved or no day ahead has a session (then no alarm is left set).
+     */
+    fun rescheduleShakeFromPrefs(context: Context): Long? {
+        val prefs = prefsFor(context, kindShake)
+        if (!prefs.getBoolean("enabled", false)) return null
+        val afterMillis = maxOf(System.currentTimeMillis(), prefs.getLong("lastFiredMillis", 0L))
+        val next = nextShakeTrigger(
+            parseShakeDays(prefs.getString("days", "") ?: ""), prefs.getInt("hour", 4), prefs.getInt("minute", 30), afterMillis,
+        )
+        if (next == null) {
+            context.getSystemService(AlarmManager::class.java).cancel(alarmIntent(context, shakeRequestCode, "", "", kindShake))
+            prefs.edit().remove("nextMillis").apply()
+            return null
+        }
+        setAlarm(
+            context, next.timeInMillis, shakeRequestCode,
+            prefs.getString("title", "") ?: "", prefs.getString("body", "") ?: "", kindShake,
+        )
+        prefs.edit().putLong("nextMillis", next.timeInMillis).apply()
+        return next.timeInMillis
+    }
+
+    /** Cancels the workout shake alarm and forgets its settings. */
+    fun cancelShake(context: Context) {
+        val alarmManager = context.getSystemService(AlarmManager::class.java)
+        alarmManager.cancel(alarmIntent(context, shakeRequestCode, "", "", kindShake))
+        prefsFor(context, kindShake).edit().clear().apply()
+    }
+
+    /** Next planned workout shake time, or null. */
+    fun nextShakeMillis(context: Context): Long? {
+        val prefs = prefsFor(context, kindShake)
+        return if (prefs.getBoolean("enabled", false) && prefs.contains("nextMillis")) prefs.getLong("nextMillis", 0L) else null
     }
 
     /** Next planned daily time, or null. */

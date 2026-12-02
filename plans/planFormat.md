@@ -129,7 +129,8 @@ A plan without the new fields works as before, so a plan written for 0.4 still i
   user sets or logs its weight. A known exercise on a day it wasn't on before starts at its latest weight
   from any day.
 - **Also in the app, but not part of a plan:** daily step counts, PRs and estimated 1RM, volume,
-  streaks, a weekly summary, a daily creatine reminder at 08:00 and a Weight tab for the Friday weigh-ins,
+  streaks, a weekly summary, a daily creatine reminder at 08:00, a workout shake reminder at 04:30 on each
+  day with a session (rest days decide it) and a Weight tab for the Friday weigh-ins,
   which Ambrosia, the user's diet app, uses for its bulk check. A plan holds training only.
 
 ## What isn't supported, and what to do instead

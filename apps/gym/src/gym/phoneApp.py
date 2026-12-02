@@ -16,6 +16,7 @@ from gym.appBase import AppBase
 from gym.model import SyncFacts
 from gym.rules.health import changedDays, readHealthDays, readWindow
 from gym.rules.today import restOverText
+from gym.rules.workoutShake import shakeAt, shakeDays, shakeDaysText, shakeText, shakeTitle
 from gym.phoneSteps import phoneSteps
 from usefulShared.signIn.signInFlow import signInWithGoogle
 from gym.tables import appSchema, appTables
@@ -41,7 +42,8 @@ class PhoneServices(Protocol):
     secretStore: SecretStore  # secureStore: the session, encrypted with a phone-locked key (T1.1)
     clipboard: Any  # Flet's Clipboard: set(text)
     filePicker: Any  # Flet's FilePicker: pick_files(...)
-    notifier: Any  # weighInNotify: requestPermission(), scheduleDaily(...), scheduleWeekly(...), scheduleRest(...)
+    notifier: Any  # weighInNotify: requestPermission(), scheduleDaily(...), scheduleWeekly(...), scheduleRest(...),
+    # scheduleShake(...), cancelShake()
     health: Any  # healthConnect: status(), hasPermissions(), requestPermissions(), readDays(fromIso, toIso) (HC1.1)
 
 
@@ -62,6 +64,9 @@ class PhoneApp(AppBase):
         self.syncLoop: SyncLoop | None = None
         self.lastOutcome = SyncOutcome("none")
         self.remindersTask: asyncio.Task | None = None  # setting the reminders runs beside the app (it may ask you)
+        self.remindersAllowed = False  # you allowed notifications, so the workout shake reminder follows the plans
+        self.shakeFor: str | None | bool = False  # the workout shake reminder's days last set. False: not yet
+        self.shakeTask: asyncio.Task | None = None
         self.healthTask: asyncio.Task | None = None  # reading Health Connect runs beside the app too (HC1.2)
         self.lastHealthReadAt: dt.datetime | None = None
         self.mainLoop: asyncio.AbstractEventLoop | None = None  # the app's loop, for work started off it (onResume)
@@ -123,13 +128,15 @@ class PhoneApp(AppBase):
         self.remindersTask = asyncio.get_running_loop().create_task(self.scheduleReminders())
 
     async def scheduleReminders(self) -> None:
-        """The daily creatine reminder at 08:00 (WD3.8) and the Friday weigh-in at 07:00 (G9.1, NT1.2), set
-        again at every start (each replaces itself). Android 13+ asks once whether the app may notify. A no
-        just means no reminders, never an error."""
+        """The daily creatine reminder at 08:00 (WD3.8), the Friday weigh-in at 07:00 (G9.1, NT1.2) and the workout
+        shake at 04:30 on the days your plan has a session (NT1.4), set again at every start (each replaces itself).
+        Android 13+ asks once whether the app may notify. A no just means no reminders, never an error."""
         try:
             if not await self.services.notifier.requestPermission():
                 self.log.info("reminders", "notifications aren't allowed, so there are no reminders")
                 return
+            self.remindersAllowed = True
+            self.updateShake()
             hour, minute = creatineAt
             await self.services.notifier.scheduleDaily(hour, minute, "Creatine", "Time for your creatine")
         except Exception as problem:  # the app works the same without it
@@ -140,6 +147,38 @@ class PhoneApp(AppBase):
             await self.services.notifier.scheduleWeekly(weekday, hour, minute, "Weigh-in", "Time to weigh in")
         except Exception as problem:
             self.log.problem("reminders", "The weigh-in reminder couldn't be set.", type(problem).__name__)
+
+    def updateShake(self) -> None:
+        """Sets the workout shake reminder (NT1.4) again when its days have changed: a plan imported or switched here,
+        or one synced from the PC view. After every refresh. Run off the app's loop (Flet runs onResume in a thread),
+        it hands itself over to the loop. Each setting waits for the one before, so the phone ends up with the
+        newest."""
+        if not self.remindersAllowed or self.store is None:
+            return
+        try:
+            loop = asyncio.get_running_loop()
+        except RuntimeError:
+            if self.mainLoop is not None:
+                self.mainLoop.call_soon_threadsafe(self.updateShake)
+            return
+        days = shakeDaysText(shakeDays([imported.start for imported in self.state.plans], self.localToday()))
+        if days != self.shakeFor:
+            self.shakeFor = days
+            self.shakeTask = loop.create_task(self._setShake(days, self.shakeTask))
+
+    async def _setShake(self, days: str | None, before: asyncio.Task | None) -> None:
+        """Sets the reminder for the days, or stops it when no plan has a session."""
+        if before is not None:
+            await asyncio.wait([before])
+        try:
+            if days is None:
+                await self.services.notifier.cancelShake()
+            else:
+                hour, minute = shakeAt
+                await self.services.notifier.scheduleShake(days, hour, minute, shakeTitle, shakeText)
+        except Exception as problem:  # tried again at the next refresh
+            self.shakeFor = False
+            self.log.problem("reminders", "The workout shake reminder couldn't be set.", type(problem).__name__)
 
     async def restAlert(self, seconds: int | None) -> None:
         """The rest timer's alert (RT1.1): a notification when the rest is over, even with the screen off, in
@@ -366,6 +405,7 @@ class PhoneApp(AppBase):
         waiting = self.store.waiting()
         self.model.waiting = waiting.count
         self.model.banners = self._banners(waiting)
+        self.updateShake()
 
     def _banners(self, waiting: Waiting) -> tuple[str, ...]:
         banners = []

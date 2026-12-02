@@ -22,6 +22,12 @@ class AlarmReceiver : BroadcastReceiver() {
                 WeighInScheduler.markFired(context, WeighInScheduler.kindDaily)
                 WeighInScheduler.rescheduleDailyFromPrefs(context)
             }
+            WeighInScheduler.kindShake -> {
+                WeighInScheduler.showNotification(context, title, body, WeighInScheduler.shakeRequestCode,
+                    WeighInScheduler.shakeChannelId, WeighInScheduler.shakeChannelName)
+                WeighInScheduler.markFired(context, WeighInScheduler.kindShake)
+                WeighInScheduler.rescheduleShakeFromPrefs(context)
+            }
             WeighInScheduler.kindRest -> WeighInScheduler.showNotification(context, title, body,
                 WeighInScheduler.restRequestCode, WeighInScheduler.restChannelId, WeighInScheduler.restChannelName,
                 NotificationManager.IMPORTANCE_HIGH) // pops up over whatever is on screen

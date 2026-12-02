@@ -18,7 +18,8 @@ Used to be called Gym Tracker, and Talos for a while.
   exercise's how-to on a screen of its own, and steps and calories from Health Connect (OHealth writes them there).
 - **Progress, Charts, Week** (a calendar with steps and calories), **Weight** (weigh-ins, with a Friday 07:00
   reminder). The PC view adds **History, Plans and Backup**.
-- A daily creatine reminder at 08:00.
+- A daily creatine reminder at 08:00, and a workout shake reminder at 04:30 on the days the plan has a session
+  (built for 0.7-alpha, not released yet).
 - Training plans come from my gym project as a plan file, written to the brief `plans/planFormat.md`. A week has
   fixed sessions on weekdays, rest days and a flex day.
 

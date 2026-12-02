@@ -61,6 +61,20 @@ class WeighInNotify(ft.Service):
         """Stops the daily notification."""
         return await self._invoke_method(method_name="cancelDaily")
 
+    async def scheduleShake(self, days: str, hour: int, minute: int, title: str, body: str) -> str | None:
+        """Talon's workout shake reminder (NT1.4): at hour:minute on the days in `days`, from each date on the ISO
+        weekdays with a session, like "2026-11-30:1,2,3,4,5,6;2026-12-03:1,2,3,4,5", in its own "Workout shake"
+        channel. Setting it again replaces it. Survives app restarts, phone reboots and app updates. Returns the next
+        planned time, or None if no day ahead has one."""
+        return await self._invoke_method(
+            method_name="scheduleShake",
+            arguments={"days": days, "hour": hour, "minute": minute, "title": title, "body": body},
+        )
+
+    async def cancelShake(self) -> bool:
+        """Stops the workout shake reminder."""
+        return await self._invoke_method(method_name="cancelShake")
+
     async def scheduleLeft(self, atMillis: int, title: str, body: str) -> str | None:
         """Ambrosia's evening reminder of the food left today (AM14.3): one notification at `atMillis` (milliseconds
         since 1970), in its own "Food left today" channel. Setting it again replaces it, and takes away the last one

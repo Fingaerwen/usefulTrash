@@ -9,6 +9,7 @@ class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         WeighInScheduler.rescheduleWeeklyFromPrefs(context)
         WeighInScheduler.rescheduleDailyFromPrefs(context)
+        WeighInScheduler.rescheduleShakeFromPrefs(context)
         WeighInScheduler.momentSlots.forEach { WeighInScheduler.rescheduleMomentFromPrefs(context, it) }
     }
 }

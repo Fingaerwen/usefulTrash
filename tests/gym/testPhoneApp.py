@@ -18,6 +18,7 @@ from usefulTestKit import FakeClock, userA, userB
 from gym.model import appVersion
 from usefulShared.backup.driveApi import DriveApi
 from gym.phoneApp import PhoneApp
+from gym.rules.workoutShake import shakeText
 from gym.screens.root import GymApp
 from gym.tables import appSchema, tablesByName
 from usefulShared.platform.appLog import AppLog
@@ -84,6 +85,8 @@ class FakeNotifier:
         self.daily: tuple | None = None
         self.weekly: tuple | None = None
         self.rests: list[tuple | None] = []  # each rest alert set, None for each cancel (RT1.1)
+        self.shakes: list[tuple | None] = []  # each workout shake reminder set, None for each cancel (NT1.4)
+        self.shakeProblem: Exception | None = None  # raised by the next scheduleShake
 
     async def requestPermission(self) -> bool:
         return self.allowed
@@ -102,6 +105,17 @@ class FakeNotifier:
 
     async def cancelRest(self) -> bool:
         self.rests.append(None)
+        return True
+
+    async def scheduleShake(self, days: str, hour: int, minute: int, title: str, body: str) -> str | None:
+        if self.shakeProblem is not None:
+            problem, self.shakeProblem = self.shakeProblem, None
+            raise problem
+        self.shakes.append((days, hour, minute, title, body))
+        return f"2026-10-13 {hour:02d}:{minute:02d}"
+
+    async def cancelShake(self) -> bool:
+        self.shakes.append(None)
         return True
 
 
@@ -1222,6 +1236,56 @@ def testTheRemindersAreSetCreatineDailyAndTheWeighInOnFridays(phone, cloud):
     phone.run(phone.app.scheduleReminders())
     assert phone.services.notifier.daily is None and phone.services.notifier.weekly is None
     assert "there are no reminders" in (phone.folder / "appLog.txt").read_text()
+
+
+def shakeSet(phone: Phone) -> list[tuple | None]:
+    """Lets the workout shake reminder's setting run (it runs beside the app), then what the phone was asked."""
+    if phone.app.remindersTask is not None:
+        phone.run(phone.app.remindersTask)
+    if phone.app.shakeTask is not None:
+        phone.run(phone.app.shakeTask)
+    return phone.services.notifier.shakes
+
+
+def testTheWorkoutShakeReminderOnTheDaysThePlanHasASession(phone, cloud):
+    """NT1.4: 04:30 on each day with a session, the flex day included. The example plan has Push on Monday, Pull on
+    Wednesday, Legs on Friday and the flex day on Saturday. The 08:00 creatine reminder stays as it is."""
+    planInCloud(cloud)
+    signedIn(phone)
+    assert shakeSet(phone) == [("2026-10-12:1,3,5,6", 4, 30, "Workout shake", shakeText)]
+    assert phone.services.notifier.daily == (8, 0, "Creatine", "Time for your creatine")
+    phone.app.refresh()  # nothing changed: it isn't set again
+    assert shakeSet(phone) == [("2026-10-12:1,3,5,6", 4, 30, "Workout shake", shakeText)]
+    phone.restart()  # every start sets it again, like the other reminders
+    assert shakeSet(phone)[-1] == ("2026-10-12:1,3,5,6", 4, 30, "Workout shake", shakeText)
+    assert len(shakeSet(phone)) == 2
+
+
+def testTheWorkoutShakeReminderFollowsAPlanFromThePcView(phone, cloud):
+    """No plan, no reminder. A plan imported on the PC sets it as soon as the phone syncs it."""
+    signedIn(phone)
+    assert shakeSet(phone) == [None]
+    planInCloud(cloud)
+    phone.run(phone.app.syncNow())
+    assert shakeSet(phone) == [None, ("2026-10-12:1,3,5,6", 4, 30, "Workout shake", shakeText)]
+
+
+def testAWorkoutShakeReminderThatCouldntBeSetIsTriedAgain(phone, cloud):
+    planInCloud(cloud)
+    phone.services.notifier.shakeProblem = RuntimeError("no alarms")
+    signedIn(phone)
+    assert shakeSet(phone) == []
+    assert "The workout shake reminder couldn't be set." in (phone.folder / "appLog.txt").read_text()
+    phone.app.refresh()
+    assert shakeSet(phone) == [("2026-10-12:1,3,5,6", 4, 30, "Workout shake", shakeText)]
+
+
+def testNoWorkoutShakeReminderWithoutNotifications(phone, cloud):
+    planInCloud(cloud)
+    phone.services.notifier.allowed = False
+    signedIn(phone)
+    phone.app.refresh()
+    assert shakeSet(phone) == []
 
 
 # --- Steps and calories from Health Connect (HC1.1 to HC1.4) ---------------------------------------
