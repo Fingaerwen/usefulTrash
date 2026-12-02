@@ -14,15 +14,15 @@ def testShownVersionMatchesTheBuild():
 
 
 def testVersionsLookLike0Point7Or0Point7Point1Alpha():
-    """0.6-alpha → 0.7-alpha for a full step, 0.7.1-alpha for small fixes after it (V3a, V3b)."""
+    """0.7-alpha → 0.8-alpha for a full step, 0.7.1-alpha for small fixes after it (V3a, V3b)."""
     assert buildRelease.versionCode(appVersion) is not None
 
 
 def testVersionCodeFollowsTheVersion():
-    """Android's versionCode must go up each release: the middle number times 100 plus the third (12b, V3b).
-    0.6-alpha came out before that with the middle number as its versionCode, so it keeps 6 until 0.7-alpha."""
-    versionCode = settings["tool"]["flet"]["build_number"]
-    assert versionCode == buildRelease.versionCode(appVersion) or (appVersion, versionCode) == ("0.6-alpha", 6)
+    """Android's versionCode must go up each release: the middle number times 100 plus the third (12b, V3b), so
+    0.7-alpha is 700. Up to 0.6-alpha it was the middle number alone, which is below, so Android takes 0.7-alpha as
+    the update it is."""
+    assert settings["tool"]["flet"]["build_number"] == buildRelease.versionCode(appVersion)
 
 
 def testTheAppIsCalledTalonWithGymTrackersPackage():

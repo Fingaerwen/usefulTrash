@@ -354,7 +354,7 @@ decided.
 7. **The PC view:** its search finds Fineli's foods too (no packaged foods there, as before), and its credit line
    names Fineli.
 
-## 11. Ambrosia 0.4-alpha, in order, and its check on your phone
+## 11. Ambrosia 0.4-alpha and Talon 0.7-alpha, in order, and their check on your phone
 Your sprint from 2026-11-30 (`apps/diet/docs/plan.md` AM14, section 4m):
 - **Protein per meal:** each meal card says its protein next to its kcal (AM14.1).
 - **Copy a meal:** + on a meal → **Copy a meal** lists the last 14 days' meals, a tap logs the same foods and
@@ -375,10 +375,18 @@ Your sprint from 2026-11-30 (`apps/diet/docs/plan.md` AM14, section 4m):
   500 ml to tap. A Drink, an entry in ml with almost no protein or fat like a soda or an energy drink, adds its ml to
   the day's water from 3 Dec on, the day after the release, except under Workout (AM17). Milk doesn't.
 
+Talon 0.7-alpha comes out with it (your pick on release day, 2 Dec):
+- **The how-to on a screen of its own:** tapping an exercise's name opens its how-to over the screen you're on, with
+  the same background and X on the top left, and X puts you back where you were (SC7.2).
+- **The rest alert says the next set's reps:** `Time for your next set: 8 reps.`, with `, drop 15` on a drop set
+  (RT1.3).
+- **The workout shake reminder:** at 04:30 on each day your plan has a session, Monday to Saturday with your plan
+  (NT1.4). The 08:00 creatine reminder stays as it is.
+
 Workout needs cloud upgrade 006, since the cloud only takes the four meals it knows, and 006 also adds the table for
 finish times. Talon 0.6 and Ambrosia 0.3 keep syncing after it, since they don't know that table and leave it alone. Ambrosia 0.3 doesn't know the Workout meal though, so update the
 phone before logging anything under Workout in the PC view. Ambrosia's versionCode is 400 from this release on (V3b
-in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3.
+in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3. Talon's is 700, over 0.6-alpha's 6.
 
 **Release day, at max effort (your rule), in order (plan 14c):**
 1. **Both apps have synced:** open Talon and Ambrosia on the phone, and neither shows `N waiting` beside the date.
@@ -391,11 +399,11 @@ in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3.
 4. **The drinks' first day:** I write 3 Dec 2026, the day after the release as you asked, into `drinkWaterFrom` in
    `apps/diet/src/ambrosia/rules/today.py`, run the tests, and commit and push it (AM17.3, AM17.4). Drinks logged on
    release day add no water.
-5. I run `python3 tools/buildRelease.py ambrosia --cloudReady` (section 5): the checks, the signed APK, the tag
-   `ambrosia-v0.4-alpha`, the site with Ambrosia's new PC view and the GitHub release `Ambrosia 0.4-alpha` with
-   `Ambrosia-0.4-alpha.apk` (RL6.1). Talon's PC view stays as it is. Obtainium picks it up as an update.
-6. Only if the script says the release is yours (`gh` signed out or its token ran out, section 5b): create it from
-   the link it prints, `Ambrosia 0.4-alpha`, not a pre-release, with `Ambrosia-0.4-alpha.apk`.
+5. I run `python3 tools/buildRelease.py talon ambrosia --cloudReady` (section 5): the checks, both signed APKs, the
+   tags `gym-v0.7-alpha` and `ambrosia-v0.4-alpha`, the site with both new PC views and the GitHub releases
+   `Talon 0.7-alpha` and `Ambrosia 0.4-alpha` with their APKs (RL6.1). Obtainium picks both up as updates.
+6. Only if the script says a release is yours (`gh` signed out or its token ran out, section 5b): create it from
+   the link it prints, titled `Talon 0.7-alpha` or `Ambrosia 0.4-alpha`, not a pre-release, with the APK it names.
 
 **Then on the phone** (anything that looks wrong: ⋮ → Problems → **Copy**, and paste it to me):
 1. **The update:** ⋮ → Problems says `Ambrosia 0.4-alpha · schema 6`, with the same data and still signed in.
@@ -433,4 +441,17 @@ in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3.
    330 ml. Scan a soda or an energy drink and it adds its ml too, however you give the amount. Milk in ml adds none,
    and nor does a drink under Workout. Days up to release day keep their water, so a drink logged on 2 Dec adds
    none.
+
+**Then Talon on the phone:**
+1. **The update:** ⋮ → Problems says `Talon 0.7-alpha · schema 6`, with the same data and still signed in. Opening it
+   once also hands the phone the days for the shake reminder.
+2. **The how-to:** tap an exercise's name on Today. Its how-to opens over Today with the same background and X on
+   the top left, and a long one scrolls. X brings Today back as it was, a running rest timer still running.
+3. **The rest alert:** tick a set and let the rest run out with the phone locked. The notification says
+   `Time for your next set: 8 reps.` with the next set's reps.
+4. **The workout shake reminder:** at 04:30 on Thursday 3 Dec, **Workout shake** arrives saying
+   `Workout shake: 45 g protein, 40 g malto, 1 tbsp creatine, 1 caffeine tablet, 600 ml water.` Android's settings
+   for Talon list its own channel, **Workout shake**. Sunday gets none, and the creatine reminder still comes at
+   08:00.
+5. **The PC view:** the how-to opens over the screen there too.
 
