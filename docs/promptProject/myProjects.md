@@ -18,8 +18,7 @@ Used to be called Gym Tracker, and Talos for a while.
   exercise's how-to on a screen of its own, and steps and calories from Health Connect (OHealth writes them there).
 - **Progress, Charts, Week** (a calendar with steps and calories), **Weight** (weigh-ins, with a Friday 07:00
   reminder). The PC view adds **History, Plans and Backup**.
-- A daily creatine reminder at 08:00, and a workout shake reminder at 04:30 on the days the plan has a session
-  (built for 0.7-alpha, not released yet).
+- A daily creatine reminder at 08:00, and a workout shake reminder at 04:30 on the days the plan has a session.
 - Training plans come from my gym project as a plan file, written to the brief `plans/planFormat.md`. A week has
   fixed sessions on weekdays, rest days and a flex day.
 
@@ -31,14 +30,14 @@ Used to be called Gym Tracker, and Talos for a while.
 - Food comes from Fineli (Finland's food database), Open Food Facts, S-kaupat, barcode scans and my own foods.
   There's a premade **protein shake** and **Copy a meal**.
 - Water adds itself: 600 ml for each shake outside the Workout meal and 1.3 L once a Talon workout is finished. I add
-  the rest by hand. From 0.4-alpha, **drinks** add their ml too: sodas, energy drinks and the like logged in ml, not
-  milk, not under Workout. How much has **Millilitres** next to Grams on every food. Built, not released yet.
+  the rest by hand. From 3 Dec 2026, **drinks** add their ml too: sodas, energy drinks and the like logged in ml, not
+  milk, not under Workout. How much has **Millilitres** next to Grams on every food.
 - An evening reminder at 20:00 of the kcal and protein left today.
 - **Targets** come from my gym project as a targets file, written to the brief `apps/diet/plans/targetsFormat.md`.
   A weekly **bulk or cut check** compares my Friday weigh-ins from Talon and suggests calorie changes.
 - **Finish meal** under today's meals with food stamps the time, with Undo, one finish per meal a day. The top of
   Today says the **next meal**, the newest finish plus **Between meals** from my targets file, and the phone sends a
-  **cooking reminder** an hour before it, none from 22:00 to 07:00. Built for 0.4-alpha, not released yet.
+  **cooking reminder** an hour before it, none from 22:00 to 07:00.
 
 ### Where things are written down
 - `docs/plan.md`: the suite's rules and Talon's plan. `apps/diet/docs/plan.md`: Ambrosia's plan. Every decision

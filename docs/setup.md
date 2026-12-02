@@ -355,6 +355,12 @@ decided.
    names Fineli.
 
 ## 11. Ambrosia 0.4-alpha and Talon 0.7-alpha, in order, and their check on your phone
+**Released on 2026-12-02, at max effort:** you confirmed both apps had synced and both backups were fresh, upgrade
+006 said `upgrade 006 done` and its `mealFinishes` table answers from here, and drinks count from 3 Dec (AM17.4). The
+release script then did the rest by itself for the first time (RL6.1): both apps tagged at `b569742`, the site with
+both new PC views (gh-pages `14802d7`, the one before is `703ba33`) and the GitHub releases Talon 0.7-alpha and
+Ambrosia 0.4-alpha, whose APKs GitHub lists with the same checksums as the builds checked here. The phone check
+below is still to do.
 Your sprint from 2026-11-30 (`apps/diet/docs/plan.md` AM14, section 4m):
 - **Protein per meal:** each meal card says its protein next to its kcal (AM14.1).
 - **Copy a meal:** + on a meal → **Copy a meal** lists the last 14 days' meals, a tap logs the same foods and
