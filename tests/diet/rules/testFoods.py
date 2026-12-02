@@ -225,3 +225,13 @@ def testADrinkAddsNoWaterUnderWorkoutOrBeforeItsFirstDay():
     assert addsDrinkWater(drink(cola, date=monday + dt.timedelta(days=1)), monday)
     assert not addsDrinkWater(drink(cola), None)
 
+
+def testDrinksAddWaterFromTheDayAfterTheRelease():
+    """AM17.4: 3 Dec 2026 on, the day after Ambrosia 0.4-alpha came out, so drinks logged on release day add none."""
+    from ambrosia.rules.today import drinkWaterFrom
+
+    cola = Values(42, 0, 0)
+    assert drinkWaterFrom == dt.date(2026, 12, 3)
+    assert not addsDrinkWater(drink(cola, date=dt.date(2026, 12, 2)), drinkWaterFrom)
+    assert addsDrinkWater(drink(cola, date=dt.date(2026, 12, 3)), drinkWaterFrom)
+

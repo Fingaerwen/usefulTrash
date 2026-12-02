@@ -10,8 +10,8 @@ from ambrosia.rules.targets import DayTargets
 
 shakeWaterMl = 600  # each protein shake comes with this much water (AM12.4)
 workoutWaterMl = 1300  # drunk at a finished Talon workout that counts (AM12.4)
-drinkWaterFrom: dt.date | None = None  # Drinks add water on days from Ambrosia 0.4-alpha's release day on, written in
-# on that day (AM17.3, docs/setup.md 11). None until then: no Drink adds water anywhere
+drinkWaterFrom: dt.date | None = dt.date(2026, 12, 3)  # Drinks add water on days from 3 Dec 2026 on, the day after
+# Ambrosia 0.4-alpha's release (AM17.3, AM17.4). Days before keep their water
 
 
 @dataclass(frozen=True, slots=True)
