@@ -80,6 +80,33 @@ This is a personal suite of Python apps in one public repo (`claudProjects/usefu
 - **A fork's own values go in `mySettings.json`** beside the settings file, with only what it changes (SE1.4). This repo never has one, so a fork's Sync fork never clashes over a file both sides edited.
 - **Checked strictly:** an unknown name is refused with the closest real one as a hint, and so is a value of the wrong kind, naming the file it's in. The tests load both apps' files, so a fork's broken `mySettings.json` stops its build before anything is built.
 
+## 3d. iPhone version (IP, 2026-12-06)
+- **For a friend's own copy (IP1.1):** they fork the repo and run their own Supabase, Google Cloud and website, with
+  their own values in `mySettings.json` (3c). Your cloud stays yours alone. Their steps are in a guide kept off the
+  repo.
+- **The same repo and code (IP1.2):** each extension has a Swift half next to its Kotlin one, answering the same
+  requests on the same channel, so the Dart and Python halves don't change. `main.py` asks once whether the phone is an
+  iPhone, like phone or PC.
+- **Built unsigned on GitHub's Mac machines, signed by SideStore on the phone (IP1.3):** no secret anywhere, why in
+  `docs/adr/0001-iphone-builds-unsigned-sidestore.md`. Updates come from a SideStore source on their website.
+- **The iPhone check (IP3.1):** `.github/workflows/iphone.yml` runs the tests on Linux, then builds both apps for the
+  iPhone and the simulator on GitHub's Mac, runs the package guard, the listed packages (the `iphone` lines of
+  `tools/bundledPackages.txt`, IP3.3) and the leak scan on the apps that go onto a phone, and starts each app in the
+  simulator with screenshots kept for 14 days. On your repo it never publishes. It uses GitHub's own actions only,
+  each pinned to one commit, with read-only access, and no token stays after the checkout.
+- **Notifications (IP2.1):** Apple keeps every waiting notification itself, so nothing is set again after a restart.
+  The daily and weekly reminders and the workout shake's days repeat by themselves. While a plan that starts later is
+  still to come, the shake reminders are set one by one for the next four weeks, and every start sets them again.
+- **The scanner (IP2.2):** Apple's own camera reader on the phone. It reads a UPC-A as 13 digits with a 0 in front, so
+  it's turned into ZXing's 12, and a pack has the same barcode on both phones.
+- **Apple Health (IP2.3):** steps and total calories (active plus resting, which an Apple Watch writes) read the way
+  Health Connect is. It needs a paid Apple account, so it's off in Talon's settings file. Only a build with it on
+  carries Apple Health's permission text, and without it Talon is told Apple Health isn't there. Apple never says
+  whether reading was allowed, only whether it was asked. On an iPhone without it, the steps card has no line under
+  the steps (IP1.8).
+- **Sign-in keeps the nonce check on (IP1.6),** through Google's iOS sign-in. Your addresses stay in the code, and the
+  friend's guide lists the lines to change, with the tests that pin them (IP1.9).
+
 ## 4. Plan JSON (written in your Claude project)
 ```json
 {
@@ -567,3 +594,15 @@ Newest at the bottom. Every decision made after the plan was approved gets a lin
 - **2026-12-06 · SE1.2:** (your pick) each reminder can be switched off in the settings file with an empty time (rejected: times only, every reminder always on).
 - **2026-12-06 · SE1.3:** (your pick) the settings file changes only the weigh-in reminder's time. Friday stays the weigh-in day for the reminder, the banner, the Weight tab and the bulk check (rejected: the day as a setting, which would move the bulk check too).
 - **2026-12-06 · SE1.4:** (your pick) a fork's own values go in its own `mySettings.json`, which this repo never has, so syncing the fork never clashes (rejected: the fork editing the same settings file, which needs its edits redone after you change yours).
+- **2026-12-06 · IP1.1:** (your pick) the iPhone version is for a friend's own copy, a fork with their own cloud and website (rejected: your cloud with a second user, which would open sign-ups).
+- **2026-12-06 · IP1.2:** (your pick) a real iPhone app from the same repo and code, with a Swift half per extension (rejected: the PC view saved to the home screen, without notifications or the scanner, and a second repo).
+- **2026-12-06 · IP1.3:** (your pick) a free Apple ID with SideStore, built unsigned on GitHub and signed on the phone, updates through a SideStore source on their site (rejected: a paid account signing on GitHub, which needs Apple's certificate in GitHub Secrets). ADR 0001.
+- **2026-12-06 · IP1.4:** (your pick) your friend's builds run from a Run workflow button on their fork, and the website part can also run in WSL on their Windows PC.
+- **2026-12-06 · IP1.5:** (your pick) your repo runs the same build as a check only, in Apple's simulator with screenshots, never publishing. Simulator first for now, may change later.
+- **2026-12-06 · IP1.6:** (your pick) the iPhone's Google sign-in keeps Supabase's nonce check on.
+- **2026-12-06 · IP1.7:** (your pick) Apple Health is built but switched off (`appleHealth` false in Talon's settings file), since it needs a paid Apple account.
+- **2026-12-06 · IP1.8:** (your pick) on an iPhone without Apple Health the steps card has no extra line, only the steps and the pencil.
+- **2026-12-06 · IP1.9:** (your pick) your addresses stay in the code and the friend's guide lists the lines to change (rejected: working them out from the repo's name).
+- **2026-12-06 · IP3.1:** the iPhone check uses GitHub's own actions, each pinned to one commit, for the checkout, Python 3.14 and keeping the screenshots. The daily ping still has none. The rule's test checks each workflow on its own.
+- **2026-12-06 · IP3.2:** a plan file deeper than 64 blocks is refused before it's read, because GitHub's first test run on Python 3.14 (the phone's) found it reading a file that 3.15 refuses.
+- **2026-12-06 · IP3.3:** the iPhone check's leak scan covers the apps that go onto a phone, not the archive's debug symbols, which are never published and where Flutter's own held a run of letters shaped like a GitHub token. The iPhone builds' Python packages get their own `iphone` lines in `tools/bundledPackages.txt`, and the release script still reads only the `apk` and `web` ones.

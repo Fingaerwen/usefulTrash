@@ -11,6 +11,10 @@ whatever I log on the phone shows in the PC view and the other way round. Both b
 install on my phone through Obtainium from the repo's GitHub releases. My phone runs Android 16.
 Both apps are dark only. In either app, ⋮ → Problems shows the version and the sync state.
 
+**iPhone version (in progress):** for a friend who forks the repo and runs their own cloud. The same apps build for
+the iPhone on GitHub's Mac machines, unsigned, and SideStore signs them on their phone. My repo only runs it as a
+check, the **iPhone check**, with simulator screenshots. Apple Health is built but switched off.
+
 ### Talon, the gym app (`apps/gym`)
 Used to be called Gym Tracker, and Talos for a while.
 - **Today:** the day's session from my training plan, sets and minutes to tick off, a **day strip** to flick to

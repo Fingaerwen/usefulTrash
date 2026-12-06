@@ -127,9 +127,13 @@ jobs:
             if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
             xcrun simctl io "$device" screenshot "$out/${APP}After${at}s.png"
           done
+          executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
           xcrun simctl spawn "$device" log show --last 3m --style compact \
-            --predicate 'process == "Runner"' > "$out/system.log" || true
-          tail -n 60 "$out/app.log" || true
+            --predicate "process == \"$executable\"" > "$out/system.log" || true
+          # The app's own log, what ⋮ → Problems shows. The check has no cloud, so nothing private is in it.
+          data=$(xcrun simctl get_app_container "$device" "$bundle" data)
+          find "$data" -name 'appLog*.txt' -size -2M -exec cp {} "$out/" \;
+          tail -n 40 "$out"/appLog.txt || true
 
       - name: Keep the screenshots and logs
         if: always()
