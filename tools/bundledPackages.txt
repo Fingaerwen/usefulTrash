@@ -2,7 +2,8 @@
 # Flet's build takes the newest of these from PyPI every time, only flet itself is pinned, so tools/buildRelease.py
 # stops when a build holds anything else. Look at the new version first (its advisories, its age, its changes), then
 # put the lines the script prints here. Our own packages (usefulTrash…) aren't listed, the package guard checks them.
-# Read from Talon 0.6-alpha's and Ambrosia 0.4-alpha's builds, the same in both.
+# Read from Talon 0.6-alpha's and Ambrosia 0.4-alpha's builds, the same in both. The iphone lines are the iPhone
+# builds' (IP3.3), checked by the iPhone check with tools/checkIphonePackages.py, read 2026-12-06.
 apk anyio 4.16.0
 apk certifi 2026.11.20
 apk flet 1.0.3
@@ -19,3 +20,15 @@ web flet 1.0.3
 web msgpack 1.2.4
 web repath 0.9.0
 web six 1.17.0
+iphone anyio 4.16.0
+iphone certifi 2026.11.20
+iphone flet 1.0.3
+iphone h11 0.16.0
+iphone httpcore 1.0.9
+iphone httpx 0.29.0
+iphone idna 3.21
+iphone msgpack 1.2.4
+iphone oauthlib 4.0.1
+iphone repath 0.9.0
+iphone six 1.17.0
+iphone typing_extensions 4.16.0

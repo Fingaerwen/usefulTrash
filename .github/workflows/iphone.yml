@@ -16,6 +16,8 @@ on:
       - "extensions/**"
       - "tools/packageGuard.py"
       - "tools/leakScan.py"
+      - "tools/checkIphonePackages.py"
+      - "tools/bundledPackages.txt"
       - "requirements.txt"
       - ".github/workflows/iphone.yml"
 
@@ -95,8 +97,13 @@ jobs:
           find "$APP_FOLDER/build/site-packages" -maxdepth 2 -name '*.dist-info' | sort
           python tools/packageGuard.py after "$APP_FOLDER"
 
+      - name: The listed packages
+        run: python tools/checkIphonePackages.py "$APP_FOLDER"
+
+      # What goes onto a phone: the app inside the archive and the simulator's app. The archive's debug symbols are
+      # never published, and Flutter's own happen to hold a run of letters shaped like a GitHub token (IP3.3).
       - name: Leak scan
-        run: python tools/leakScan.py "$APP_FOLDER/build/ipa" "$APP_FOLDER/build/ios-simulator"
+        run: python tools/leakScan.py "$APP_FOLDER"/build/ipa/*.xcarchive/Products/Applications "$APP_FOLDER/build/ios-simulator"
 
       - name: Start it in the simulator
         run: |

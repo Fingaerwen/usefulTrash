@@ -117,12 +117,23 @@ def testANewVersionStopsTheReleaseWithTheListsNewLines():
     gone = buildRelease.packageChanges(listed, built - {("web", "six", "1.17.0")})
     assert gone[-1] == "six 1.17.0 is gone from the PC view"
     assert buildRelease.bundledListText(built).splitlines()[0] == "apk certifi 2026.12.1"
+    assert buildRelease.packageChanges(set(), {("iphone", "six", "1.17.0")}) == ["six 1.17.0 is new in the iPhone app"]
+
+
+def testTheIPhoneBuildsPackagesAreReadFromThePhonesFolder(tmp_path):
+    """IP3.3: the iPhone build's packages, by their .dist-info folders, without our own."""
+    for arch in ("iphoneos.arm64", "iphonesimulator.arm64"):
+        for name in ("idna-3.21.dist-info", "idna", "usefultrashshared-0.1.0.dist-info", f"only_{arch[:6]}-1.0.dist-info"):
+            (tmp_path / "site-packages" / arch / name).mkdir(parents=True)
+    assert buildRelease.iphonePackages(tmp_path) == {("iphone", "idna", "3.21"), ("iphone", "only_iphone", "1.0")}
 
 
 def testTheListInTheRepoHasBothBuildsAndThePinnedFlet():
-    """SR1.8: tools/bundledPackages.txt lists the APK's packages and the PC view's, with the flet both apps pin."""
+    """SR1.8: tools/bundledPackages.txt lists the APK's packages, the PC view's and the iPhone app's (IP3.3), with the
+    flet both apps pin. The release reads only the first two."""
     listed = buildRelease.readBundledList()
-    assert {where for where, _, _ in listed} == {"apk", "web"}
+    assert {where for where, _, _ in listed} == {"apk", "web", "iphone"}
+    assert {where for where, _, _ in buildRelease.readBundledList(kinds=("apk", "web"))} == {"apk", "web"}
     for app in (talon, ambrosia):
         pinned = (app.folder / "pyproject.toml").read_text(encoding="utf-8")
         assert all(f'"flet=={version}"' in pinned for where, name, version in listed if name == "flet")

@@ -54,6 +54,7 @@ flet = repoRoot / ".venv" / "bin" / "flet"
 signingEnvPath = Path.home() / ".local" / "share" / "usefulTrash" / "signing" / "signing.env"
 fingerprintPath = repoRoot / "apps" / "gym" / "signingCertificate.txt"  # the release key's, for both apps
 bundledListPath = repoRoot / "tools" / "bundledPackages.txt"  # the third-party packages a build may hold (SR1.8)
+buildKinds = {"apk": "APK", "web": "PC view", "iphone": "iPhone app"}  # the list's kinds of build, in plain words
 githubRepo = "Fingaerwen/usefulTrash"
 siteAddress = "https://fingaerwen.github.io/usefulTrash/"
 sitePages = ("about.html", "privacy.html", "driveToken.html")  # at the addresses Google has registered (4c)
@@ -193,14 +194,23 @@ def bundledPackages(apk: Path, web: Path) -> set[tuple[str, str, str]]:
     return {("apk", *package) for package in inApk} | {("web", *package) for package in inWeb}
 
 
-def readBundledList(path: Path = bundledListPath) -> set[tuple[str, str, str]]:
-    """tools/bundledPackages.txt: "apk" or "web", a name and a version on each line, and # for notes."""
+def iphonePackages(build: Path) -> set[tuple[str, str, str]]:
+    """The third-party Python packages inside an iPhone build (SR1.8, IP3.3): ("iphone", name, version) from the
+    phone's own folder of them. The simulator's are the same packages."""
+    folder = build / "site-packages" / "iphoneos.arm64"
+    return {("iphone", *package) for package in distInfoPackages(path.name for path in folder.iterdir())}
+
+
+def readBundledList(path: Path = bundledListPath, kinds: Iterable[str] = buildKinds) -> set[tuple[str, str, str]]:
+    """tools/bundledPackages.txt: "apk", "web" or "iphone", a name and a version on each line, and # for notes. Only
+    the lines of the given kinds."""
     found = set()
     for line in path.read_text(encoding="utf-8").splitlines():
         line = line.split("#", 1)[0].strip()
         if line:
             where, name, version = line.split()
-            found.add((where, name, version))
+            if where in kinds:
+                found.add((where, name, version))
     return found
 
 
@@ -216,7 +226,7 @@ def packageChanges(listed: set[tuple[str, str, str]], built: set[tuple[str, str,
     changes = []
     for where, name in sorted(before.keys() | after.keys()):
         old, new = before.get((where, name)), after.get((where, name))
-        kind = "APK" if where == "apk" else "PC view"
+        kind = buildKinds[where]
         if old is None:
             changes.append(f"{name} {new} is new in the {kind}")
         elif new is None:
@@ -299,11 +309,11 @@ def checksAfter(app: App, apk: Path, signing: dict[str, str]) -> None:
     if certificateDigest(apk) != expected:
         raise ReleaseStopped("The APK isn't signed with the release key (its certificate doesn't match).")
     built = bundledPackages(apk, app.folder / "build" / "web")
-    changes = packageChanges(readBundledList(), built)
+    changes = packageChanges(readBundledList(kinds=("apk", "web")), built)
     if changes:
         raise ReleaseStopped(f"{app.title}'s build holds other packages than tools/bundledPackages.txt lists (SR1.8): "
                              + ", ".join(changes) + ". Look at each new version first. Once it's fine, these are the "
-                             "list's lines:\n" + bundledListText(built))
+                             "list's apk and web lines:\n" + bundledListText(built))
     print("  ✓ package guard, leak scan, signed with the release key, the listed packages")
 
 
