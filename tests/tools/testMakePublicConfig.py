@@ -56,3 +56,19 @@ def testStandInsAreWrittenTheWayTheAppsReadThem(tmp_path):
     makePublicConfig.writeStandIns(output)
     import json
     assert json.loads(output.read_text(encoding="utf-8")) == makePublicConfig.standIns
+
+
+def testAForksActionsVariablesAreCheckedTheSameWay(tmp_path):
+    """IP3.5: a fork's publishing run reads the three values from its Actions variables, never from secrets."""
+    output = tmp_path / "publicConfig.json"
+    environment = {"SUPABASE_URL": fakeUrl, "SUPABASE_PUBLISHABLE_KEY": fakeKey, "GOOGLE_WEB_CLIENT_ID": fakeClientId,
+                   "HOME": "/home/someone"}
+    assert makePublicConfig.writePublicConfig(output, environment) == []
+    import json
+    assert json.loads(output.read_text(encoding="utf-8")) == {
+        "supabaseUrl": fakeUrl, "supabasePublishableKey": fakeKey, "googleWebClientId": fakeClientId}
+    missing = tmp_path / "missing.json"
+    assert makePublicConfig.writePublicConfig(missing, {"SUPABASE_URL": fakeUrl}) == [
+        "SUPABASE_PUBLISHABLE_KEY is missing or empty in the Actions variables",
+        "GOOGLE_WEB_CLIENT_ID is missing or empty in the Actions variables"]
+    assert not missing.exists()

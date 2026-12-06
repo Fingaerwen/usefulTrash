@@ -26,9 +26,9 @@ This is a personal suite of Python apps in one public repo (`claudProjects/usefu
 ## 2. Security & privacy
 - **Key rule (absolute):** secrets are **never written into any text** (chat, docs, code, commits, logs) and **never uploaded to any server or cloud**, GitHub Secrets included. Only key *names* are ever mentioned (K4c).
   - **Secrets (local only):** the Supabase secret/admin key, database passwords, Google Drive passes, the APK signing key, `.env`, and the token `gh` keeps in the PC's keyring for the GitHub releases (RL6.1).
-  - **Allowed public identifiers (K2a):** the Supabase address, the Supabase *publishable* key and the Google sign-in client ID, and on the iPhone each app's Google iOS client ID (IP2.5). They ship inside the app and website. They're public by design and unlock nothing on their own.
+  - **Allowed public identifiers (K2a):** the Supabase address, the Supabase *publishable* key and the Google sign-in client ID, and on the iPhone each app's Google iOS client ID (IP2.5). They ship inside the app and website. They're public by design and unlock nothing on their own. A fork keeps its own as Actions variables, never as secrets (IP3.5).
   - Sign-in tokens go to Google/Supabase as part of logging in and are stored only on your device (K3a). **On the phone they're encrypted with a key locked inside the phone's security chip (Android Keystore, T1.1)**: only the encrypted copy is saved, in a folder Android leaves out of backups and transfers, so a copied file is useless anywhere else. If the key is ever lost, you sign in again. **On an iPhone they're kept in the Keychain (IP2.4)**, readable after the phone's first unlock and only on that phone, so iCloud Keychain and a backup restored onto another phone never get them. Google's iOS sign-in keeps its own sign-in there too, with the same protection, so a Drive backup doesn't need Google's screen each time (IP2.5).
-  - GitHub's own temporary job token (created by GitHub, never seen or stored) is allowed for the keep-alive (3.3a / F15.1).
+  - GitHub's own temporary job token (created by GitHub, never seen or stored) is allowed for the keep-alive (3.3a / F15.1), and on a fork for publishing the fork's own iPhone release and website, in the one job of the iPhone workflow that may write, only when the fork presses Run workflow (IP3.5).
 - **Leak protection:** a pre-commit secret scan blocks commits containing keys (K4a). GitHub push protection (K4b). `.env` and the signing key are in `.gitignore`.
 - **Package guard (CS1.1):** our own packages are found through one local-path line each in the build settings. If a line were missing or mistyped, the build would download a stranger's package of the same name instead (PyPI already has a `securestore` and a `shared`). So the build script refuses to build if one of our packages lacks its local path, checks afterwards that every one was installed from our folders, and our package names get a unique prefix. The Phase 0 builds were checked: all three extensions came from our folders. Built: `tools/packageGuard.py`. Our packages are now `usefulTrashShared`, `usefulTrashSecureStore`, `usefulTrashNativeGoogleSignIn` and `usefulTrashWeighInNotify` (BLD1).
 - **Sign-in (AU1c):** native **Google sign-in on Android** with no stored secret: the app gets a Google ID token and Supabase checks it using only the public client ID. **If it fails on the phone (check 2), the fallback is an emailed 6-digit code** (F1.1). The **PC view** signs in with Google's official website sign-in, Google Identity Services (6.1): Google gives the page an ID token, Supabase checks it with a nonce, no secret anywhere. Emailed codes were ruled out: Supabase's built-in email only reaches your Supabase team (2 per hour), and your own email server's password would have to sit on Supabase. Supabase's Email sign-in stays **off** until one of these actually needs it.
@@ -90,9 +90,9 @@ This is a personal suite of Python apps in one public repo (`claudProjects/usefu
 - **Built unsigned on GitHub's Mac machines, signed by SideStore on the phone (IP1.3):** no secret anywhere, why in
   `docs/adr/0001-iphone-builds-unsigned-sidestore.md`. Updates come from a SideStore source on their website.
 - **The iPhone check (IP3.1):** `.github/workflows/iphone.yml` runs the tests on Linux, then builds both apps for the
-  iPhone and the simulator on GitHub's Mac, runs the package guard, the listed packages (the `iphone` lines of
-  `tools/bundledPackages.txt`, IP3.3) and the leak scan on the apps that go onto a phone, and starts each app in the
-  simulator with screenshots kept for 14 days. The check's builds get stand-in cloud settings whose address never
+  iPhone and the simulator on GitHub's Mac, packs each as the `.ipa` SideStore installs (IP3.6), runs the package
+  guard, the listed packages (the `iphone` lines of `tools/bundledPackages.txt`, IP3.3) and the leak scan on what
+  goes onto a phone, and starts each app in the simulator with screenshots kept for 14 days. The check's builds get stand-in cloud settings whose address never
   exists (IP3.4), so each app reaches its sign-in screen and reads the Keychain without any cloud. On your repo it
   never publishes. It uses GitHub's own actions only, each pinned to one commit, with read-only access, and no token
   stays after the checkout.
@@ -117,6 +117,13 @@ This is a personal suite of Python apps in one public repo (`claudProjects/usefu
   the fork's Actions variables. Google's library keeps its own sign-in in the Keychain, this phone only, so the Drive
   backup shows Google's screen only the first time and whenever Google needs to ask again. Signing out of the app
   signs out of it too, so the first backup after signing back in asks once more.
+- **Publishing on a fork (IP3.5):** Run workflow on a fork builds both apps with the fork's own cloud settings from
+  its Actions variables, and the run's number as the build number, so SideStore sees each run as an update. Once both
+  apps passed every check, a last job on Linux builds and checks both PC views, makes the GitHub release
+  `iphone-<run>` with `Talon.ipa` and `Ambrosia.ipa`, writes the SideStore source `sidestore.json` from the two files
+  (`tools/iphoneRelease.py`, IP3.6) and publishes the website with it (`tools/publishSite.py`). That job is the only
+  one that may write, with GitHub's own job token, and a push never cancels it. The website part also runs by hand in
+  WSL on Windows (the WSL way), where the source stays as it's published.
 
 ## 4. Plan JSON (written in your Claude project)
 ```json
@@ -622,4 +629,6 @@ Newest at the bottom. Every decision made after the plan was approved gets a lin
 - **2026-12-06 · IP3.1:** the iPhone check uses GitHub's own actions, each pinned to one commit, for the checkout, Python 3.14 and keeping the screenshots. The daily ping still has none. The rule's test checks each workflow on its own.
 - **2026-12-06 · IP3.2:** a plan file deeper than 64 blocks is refused before it's read, because GitHub's first test run on Python 3.14 (the phone's) found it reading a file that 3.15 refuses.
 - **2026-12-06 · IP3.3:** the iPhone check's leak scan covers the apps that go onto a phone, not the archive's debug symbols, which are never published and where Flutter's own held a run of letters shaped like a GitHub token. The iPhone builds' Python packages get their own `iphone` lines in `tools/bundledPackages.txt`, and the release script still reads only the `apk` and `web` ones.
+- **2026-12-06 · IP3.5:** a fork publishes only from Run workflow, in one job that may write, with GitHub's own job token, and only after both apps passed every check. Its PC views are built and checked before the release is made, so a failed build leaves nothing behind. The fork's cloud settings are Actions variables, public identifiers only, read only when publishing. Pushes and Run workflow wait in separate lines, so a push never cancels a publishing run.
+- **2026-12-06 · IP3.6:** the `.ipa` is ad-hoc signed, with no certificate, so it carries Apple Health's permission when that's on, since SideStore reads the permissions from the signature and signs everything again on the phone. The SideStore source is read from the `.ipa` files themselves (bundle ID, version, build number, size, checksum, permission texts), since SideStore refuses an app that differs from its source. The check packs both apps on every run, so this is tried long before a fork publishes. The source's pictures are the start page's until the apps have icons.
 - **2026-12-06 · IP3.4:** the iPhone check builds with stand-in cloud settings whose address is on .invalid, a name that never exists, so each app reaches its sign-in screen and reads its saved sign-in from the Keychain, and a run can't reach your cloud. `tools/makePublicConfig.py --stand-in` writes them, and a release never has them, since the release script always writes the file from `.env`.

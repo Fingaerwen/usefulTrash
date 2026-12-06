@@ -1,10 +1,16 @@
 # The iPhone check (IP3): builds Talon and Ambrosia for the iPhone on GitHub's Mac machines, with no signing and no
-# secret anywhere, and runs each in Apple's iPhone simulator with screenshots kept as artifacts. Nothing is published
-# from here: the check only proves the Swift halves of the extensions compile and both apps start.
+# secret anywhere, packs each as the .ipa file SideStore installs, and runs each in Apple's iPhone simulator with
+# screenshots kept as artifacts. On your repo nothing is published: the check only proves the Swift halves of the
+# extensions compile, both apps pack and start.
 #
-# The builds get stand-in cloud settings with an address on .invalid, a name that never exists (IP3.4). Each app shows
-# its sign-in screen and reads its saved sign-in from the Keychain, and nothing can reach a real cloud.
-# GitHub's own temporary job token is only allowed to read the repo here.
+# The check's builds get stand-in cloud settings with an address on .invalid, a name that never exists (IP3.4). Each
+# app shows its sign-in screen and reads its saved sign-in from the Keychain, and nothing can reach a real cloud.
+#
+# On a fork, Run workflow publishes instead (IP3.5). The builds get the fork's own cloud settings from its Actions
+# variables, public identifiers only, and the last job makes a GitHub release with both .ipa files, then publishes the
+# fork's website with both PC views and the SideStore source (tools/publishSite.py). That job is the only one allowed
+# to write, with GitHub's own temporary job token, and only to the fork itself. Everywhere else the token can only
+# read the repo.
 name: iphone
 
 on:
@@ -17,6 +23,7 @@ on:
       - "extensions/**"
       - "tools/makePublicConfig.py"
       - "tools/iphoneBuildOptions.py"
+      - "tools/iphoneRelease.py"
       - "tools/packageGuard.py"
       - "tools/leakScan.py"
       - "tools/checkIphonePackages.py"
@@ -27,9 +34,13 @@ on:
 permissions:
   contents: read
 
-concurrency:  # a newer push replaces a check still running
-  group: iphone-${{ github.ref }}
-  cancel-in-progress: true
+env:
+  # "yes" only for Run workflow on a fork (IP3.5). Pushes, and everything on your repo, only check.
+  PUBLISH: ${{ github.event_name == 'workflow_dispatch' && github.event.repository.fork && 'yes' || 'no' }}
+
+concurrency:  # a newer push replaces a check still running, but a fork's publishing run always finishes
+  group: iphone-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 jobs:
   tests:
@@ -70,9 +81,22 @@ jobs:
         run: python -m pip install --quiet -r requirements.txt
 
       - name: Stand-in cloud settings
+        if: env.PUBLISH != 'yes'
         run: |
           python tools/makePublicConfig.py "$APP_FOLDER" --stand-in
           python tools/iphoneBuildOptions.py "$APP_FOLDER" --stand-in > "$RUNNER_TEMP/iphoneOptions.txt"
+
+      - name: The fork's own cloud settings
+        if: env.PUBLISH == 'yes'
+        env:  # the fork's Actions variables, public identifiers only (K2a, IP3.5)
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+          GOOGLE_IOS_CLIENT_ID_TALON: ${{ vars.GOOGLE_IOS_CLIENT_ID_TALON }}
+          GOOGLE_IOS_CLIENT_ID_AMBROSIA: ${{ vars.GOOGLE_IOS_CLIENT_ID_AMBROSIA }}
+        run: |
+          python tools/makePublicConfig.py "$APP_FOLDER" --environment
+          python tools/iphoneBuildOptions.py "$APP_FOLDER" > "$RUNNER_TEMP/iphoneOptions.txt"
 
       - name: Package guard before the build
         run: python tools/packageGuard.py before "$APP_FOLDER"
@@ -87,6 +111,7 @@ jobs:
           print("number=" + version.split("-")[0])
           EOF
 
+      # The build number is the run's number, so SideStore sees each new run as an update (IP3.5).
       - name: Build for the iPhone (unsigned)
         working-directory: ${{ env.APP_FOLDER }}
         env:
@@ -94,16 +119,17 @@ jobs:
         run: |
           options=()  # the Info.plist values, one word per line (tools/iphoneBuildOptions.py)
           while IFS= read -r word; do options+=("$word"); done < "$RUNNER_TEMP/iphoneOptions.txt"
-          flet build ipa --yes --verbose --build-version "$VERSION" "${options[@]}"
+          flet build ipa --yes --verbose --build-version "$VERSION" --build-number "$GITHUB_RUN_NUMBER" "${options[@]}"
 
       - name: Build for the simulator
+        if: env.PUBLISH != 'yes'
         working-directory: ${{ env.APP_FOLDER }}
         env:
           VERSION: ${{ steps.version.outputs.number }}
         run: |
           options=()
           while IFS= read -r word; do options+=("$word"); done < "$RUNNER_TEMP/iphoneOptions.txt"
-          flet build ios-simulator --yes --verbose --build-version "$VERSION" "${options[@]}"
+          flet build ios-simulator --yes --verbose --build-version "$VERSION" --build-number "$GITHUB_RUN_NUMBER" "${options[@]}"
 
       - name: Package guard after the build
         run: |
@@ -120,12 +146,22 @@ jobs:
       - name: The listed packages
         run: python tools/checkIphonePackages.py "$APP_FOLDER"
 
-      # What goes onto a phone: the app inside the archive and the simulator's app. The archive's debug symbols are
+      - name: Pack it as an .ipa
+        run: |
+          python tools/iphoneRelease.py pack "$APP_FOLDER" "$RUNNER_TEMP/ipa"
+          # What SideStore reads from it, here with stand-in addresses. A fork's publishing job writes the real source.
+          python tools/iphoneRelease.py source https://stand-in.invalid/ https://stand-in.invalid/ stand-in "$RUNNER_TEMP"/ipa/*.ipa
+
+      # What goes onto a phone: the .ipa, and in the check the simulator's app too. The archive's debug symbols are
       # never published, and Flutter's own happen to hold a run of letters shaped like a GitHub token (IP3.3).
       - name: Leak scan
-        run: python tools/leakScan.py "$APP_FOLDER"/build/ipa/*.xcarchive/Products/Applications "$APP_FOLDER/build/ios-simulator"
+        run: |
+          places=("$RUNNER_TEMP"/ipa/*.ipa)
+          if [ -d "$APP_FOLDER/build/ios-simulator" ]; then places+=("$APP_FOLDER/build/ios-simulator"); fi
+          python tools/leakScan.py "${places[@]}"
 
       - name: Start it in the simulator
+        if: env.PUBLISH != 'yes'
         run: |
           out="$RUNNER_TEMP/iphoneCheck"
           mkdir -p "$out"
@@ -158,10 +194,94 @@ jobs:
           tail -n 40 "$out"/appLog.txt || true
 
       - name: Keep the screenshots and logs
-        if: always()
+        if: always() && env.PUBLISH != 'yes'
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: iphoneCheck-${{ matrix.app }}
           path: ${{ runner.temp }}/iphoneCheck
           retention-days: 14
           if-no-files-found: ignore
+
+      - name: Hand the .ipa to the publishing job
+        if: env.PUBLISH == 'yes'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: ipa-${{ matrix.app }}
+          path: ${{ runner.temp }}/ipa
+          retention-days: 1
+          compression-level: 0  # an .ipa is a zip already
+          if-no-files-found: error
+
+  publish:
+    # Only for Run workflow on a fork, and only once both apps built and passed every check above (IP3.5). The one
+    # job allowed to write: the fork's own release and its site branch, with GitHub's own temporary job token.
+    needs: iphone
+    if: github.event_name == 'workflow_dispatch' && github.event.repository.fork
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    permissions:
+      contents: write
+    env:
+      FLET_CLI_NO_RICH_OUTPUT: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install the tools
+        run: python -m pip install --quiet -r requirements.txt
+
+      - name: The fork's own cloud settings
+        env:  # the fork's Actions variables, public identifiers only (K2a)
+          SUPABASE_URL: ${{ vars.SUPABASE_URL }}
+          SUPABASE_PUBLISHABLE_KEY: ${{ vars.SUPABASE_PUBLISHABLE_KEY }}
+          GOOGLE_WEB_CLIENT_ID: ${{ vars.GOOGLE_WEB_CLIENT_ID }}
+        run: |
+          python tools/makePublicConfig.py apps/gym --environment
+          python tools/makePublicConfig.py apps/diet --environment
+
+      # Both PC views are built and checked before anything is published, so a failed build leaves no release behind.
+      - name: Build and check both PC views
+        run: python tools/publishSite.py --buildOnly
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: ipa-*
+          merge-multiple: true
+          path: ${{ runner.temp }}/ipa
+
+      - name: The release with both .ipa files
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          tag="iphone-$GITHUB_RUN_NUMBER"
+          cd "$RUNNER_TEMP/ipa"
+          ls -l
+          if gh release view "$tag" > /dev/null 2>&1; then
+            gh release upload "$tag" Talon.ipa Ambrosia.ipa --clobber  # this job run again
+          else
+            gh release create "$tag" Talon.ipa Ambrosia.ipa --target "$GITHUB_SHA" --title "iPhone build $GITHUB_RUN_NUMBER" \
+              --notes "Talon and Ambrosia for the iPhone, built from $GITHUB_SHA. SideStore installs and updates them from this fork's website, through its source sidestore.json."
+          fi
+
+      - name: The SideStore source
+        run: |
+          site="https://${GITHUB_REPOSITORY_OWNER,,}.github.io/${GITHUB_REPOSITORY#*/}/"
+          downloads="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/releases/download/iphone-$GITHUB_RUN_NUMBER/"
+          python tools/iphoneRelease.py source "$site" "$downloads" "$GITHUB_REPOSITORY_OWNER" "$RUNNER_TEMP"/ipa/*.ipa > "$RUNNER_TEMP/sidestore.json"
+          cat "$RUNNER_TEMP/sidestore.json"
+          echo "SideStore's source for this fork: ${site}sidestore.json" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Publish the website
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GIT_AUTHOR_NAME: github-actions[bot]
+          GIT_AUTHOR_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+          GIT_COMMITTER_NAME: github-actions[bot]
+          GIT_COMMITTER_EMAIL: 41898282+github-actions[bot]@users.noreply.github.com
+        run: |
+          gh auth setup-git  # git asks gh for the job token when it pushes the site branch, the token is never saved
+          python tools/publishSite.py --built --source "$RUNNER_TEMP/sidestore.json"

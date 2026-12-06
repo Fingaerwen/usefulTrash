@@ -1,6 +1,6 @@
 """Checks on the GitHub workflows (plan 12, IP3): no third-party actions (the iPhone check uses only GitHub's own,
-each pinned to one commit), the least permissions, no secrets, and the public values only through variables passed in
-the environment, never written into a command."""
+each pinned to one commit), the least permissions, no secrets, the public values only through variables passed in
+the environment, never written into a command, and publishing only from Run workflow on a fork (IP3.5)."""
 
 import re
 from pathlib import Path
@@ -62,7 +62,31 @@ def testKeepAliveRunsEvenWhenThePingFails():
     assert keepAlive["if"] == "always()"
 
 
-def testTheIPhoneCheckOnlyChecks():
-    check = load(workflows[1])
-    assert "workflow_dispatch" in check[True] and check[True]["push"]["branches"] == ["main"]
-    assert "release" not in workflows[1].read_text() and "gh-pages" not in workflows[1].read_text()
+def testOnlyAForksRunWorkflowPublishes():
+    """Pushes, and everything on your repo, only check. Run workflow on a fork publishes, in the one job that may
+    write, and only once both apps passed every check."""
+    workflow = load(workflows[1])
+    assert "workflow_dispatch" in workflow[True] and workflow[True]["push"]["branches"] == ["main"]
+    forkRun = "github.event_name == 'workflow_dispatch' && github.event.repository.fork"
+    assert workflow["env"]["PUBLISH"] == "${{ " + forkRun + " && 'yes' || 'no' }}"
+    jobs = workflow["jobs"]
+    assert {name for name, job in jobs.items() if "permissions" in job} == {"publish"}
+    assert jobs["publish"]["permissions"] == {"contents": "write"}
+    assert jobs["publish"]["if"] == forkRun and jobs["publish"]["needs"] == "iphone"
+
+
+def testTheForksSettingsAndTheJobTokenOnlyWhenPublishing():
+    """The fork's Actions variables are read only when publishing, and GitHub's job token only in the publishing job."""
+    for name, job in load(workflows[1])["jobs"].items():
+        for step in job["steps"]:
+            env = str(step.get("env", {}))
+            if "vars." in env:
+                assert name == "publish" or step.get("if") == "env.PUBLISH == 'yes'", step.get("name")
+            if "github.token" in env:
+                assert name == "publish", step.get("name")
+
+
+def testAPushNeverCancelsAPublishingRun():
+    concurrency = load(workflows[1])["concurrency"]
+    assert "github.event_name" in concurrency["group"]
+    assert concurrency["cancel-in-progress"] == "${{ github.event_name == 'push' }}"

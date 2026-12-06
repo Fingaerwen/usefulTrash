@@ -13,7 +13,8 @@ Both apps are dark only. In either app, ⋮ → Problems shows the version and t
 
 **iPhone version (in progress):** for a friend who forks the repo and runs their own cloud. The same apps build for
 the iPhone on GitHub's Mac machines, unsigned, and SideStore signs them on their phone. My repo only runs it as a
-check, the **iPhone check**, with simulator screenshots. Apple Health is built but switched off.
+check, the **iPhone check**, with simulator screenshots. On their fork, Run workflow publishes both apps with their
+website and a SideStore source. Apple Health is built but switched off.
 
 ### Talon, the gym app (`apps/gym`)
 Used to be called Gym Tracker, and Talos for a while.

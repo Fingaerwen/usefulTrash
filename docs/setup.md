@@ -465,13 +465,17 @@ in `docs/plan.md`), which Android takes as an update over 0.3-alpha's 3. Talon's
 ## 12. The iPhone check (on GitHub, added 2026-12-06)
 Every push to `main` that changes the apps, the shared code or the extensions starts **iphone** on the repo's
 Actions page (plan 3d, IP3.1), and Run workflow there starts it by hand. It runs the tests on Linux, then builds Talon
-and Ambrosia for the iPhone and the simulator on GitHub's Mac, runs the package guard and the leak scan, and starts
-each app in Apple's iPhone simulator. Nothing is published and nothing secret is used. It takes about 25 minutes.
+and Ambrosia for the iPhone and the simulator on GitHub's Mac, packs each as the `.ipa` SideStore installs, runs the
+package guard and the leak scan, and starts each app in Apple's iPhone simulator. Nothing is published and nothing
+secret is used. It takes about 25 minutes. On a fork, Run workflow publishes instead (IP3.5), which never happens on
+this repo, and the fork's steps are in its own guide.
 
-1. **Green on both apps** means every Swift half compiled and both apps started. A failed run sends GitHub's usual
+1. **Green on both apps** means every Swift half compiled and both apps packed and started. A failed run sends GitHub's usual
    email, and the failing step's log says why.
 2. **The screenshots:** the run's page → Artifacts → `iphoneCheck-gym` and `iphoneCheck-diet`, each with the app 5,
    15, 30 and 60 seconds after it started, its own log (what ⋮ → Problems shows) and the iPhone's log of it. They're
    kept for 14 days, and Claude Code fetches them with `gh` and the token from 5b as it is. The apps start signed out
    on their sign-in screen, with stand-in cloud settings whose address never exists (IP3.4), so a run can't reach
    your cloud. The first seconds show Flet's own white start screen, as on Android.
+3. **What SideStore reads:** the "Pack it as an .ipa" step's log shows each app as a fork's source would list it,
+   with stand-in addresses: the bundle ID, the version and build number, the size and the permission texts.

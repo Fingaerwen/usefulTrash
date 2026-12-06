@@ -189,9 +189,13 @@ def bundledPackages(apk: Path, web: Path) -> set[tuple[str, str, str]]:
         sitePackages = archive.read("assets/sitepackages.zip")
     with zipfile.ZipFile(io.BytesIO(sitePackages)) as inside:
         inApk = distInfoPackages(inside.namelist())
+    return {("apk", *package) for package in inApk} | webPackages(web)
+
+
+def webPackages(web: Path) -> set[tuple[str, str, str]]:
+    """The third-party Python packages inside a PC view (SR1.8): ("web", name, version) from its app.zip."""
     with zipfile.ZipFile(web / "assets" / "app" / "app.zip") as archive:
-        inWeb = distInfoPackages(archive.namelist(), "__pypackages__/")
-    return {("apk", *package) for package in inApk} | {("web", *package) for package in inWeb}
+        return {("web", *package) for package in distInfoPackages(archive.namelist(), "__pypackages__/")}
 
 
 def iphonePackages(build: Path) -> set[tuple[str, str, str]]:
@@ -441,20 +445,33 @@ def publishSite(built: list[App], tags: list[str]) -> None:
         findings = leakScan.scan([site])
         if findings:
             raise ReleaseStopped("Leak scan of the website: " + "; ".join(findings))
+        message = (f"Publish the site ({', '.join(tags)})\n\nThe start page, about.html, privacy.html and "
+                   "driveToken.html from site/ on main, and the PC views built with flet build web (no CDNs) at "
+                   "/usefulTrash/talon/ and /usefulTrash/ambrosia/. This branch is replaced on every update.\n")
+        pushSite(site, message, oldCommit)
+    print(f"  ✓ published: {siteAddress}")
+
+
+def siteCommit() -> str | None:
+    """The gh-pages commit on GitHub as last fetched, or None before the first publish (a fork's, IP3.5)."""
+    result = run(["git", "rev-parse", "--verify", "--quiet", "origin/gh-pages^{commit}"], capture_output=True)
+    return result.stdout.strip() or None if result.returncode == 0 else None
+
+
+def pushSite(site: Path, message: str, oldCommit: str | None) -> None:
+    """Publishes the site folder as the gh-pages branch: one commit holding exactly it, replacing the last one (P6.1).
+    It only replaces oldCommit, the one the site was read from, and only makes the branch if there's none yet."""
+    with tempfile.TemporaryDirectory() as folder:
         # A separate index and work tree, so the commit holds exactly the website and nothing of main.
         environment = {**os.environ, "GIT_DIR": str(repoRoot / ".git"), "GIT_INDEX_FILE": str(Path(folder) / "index"),
                        "GIT_WORK_TREE": str(site)}
         if run(["git", "add", "--all", "--force", "."], cwd=site, env=environment, capture_output=True).returncode != 0:
             raise ReleaseStopped("Preparing the website commit failed.")
         tree = run(["git", "write-tree"], env=environment, capture_output=True).stdout.strip()
-        message = (f"Publish the site ({', '.join(tags)})\n\nThe start page, about.html, privacy.html and "
-                   "driveToken.html from site/ on main, and the PC views built with flet build web (no CDNs) at "
-                   "/usefulTrash/talon/ and /usefulTrash/ambrosia/. This branch is replaced on every update.\n")
         commit = run(["git", "commit-tree", tree, "-m", message], capture_output=True).stdout.strip()
         if not commit:
             raise ReleaseStopped("Making the website commit failed.")
-    git("push", f"--force-with-lease=gh-pages:{oldCommit}", "origin", f"{commit}:refs/heads/gh-pages")
-    print(f"  ✓ published: {siteAddress}")
+    git("push", f"--force-with-lease=gh-pages:{oldCommit or ''}", "origin", f"{commit}:refs/heads/gh-pages")
 
 
 def chosenApps(arguments: list[str]) -> list[App]:

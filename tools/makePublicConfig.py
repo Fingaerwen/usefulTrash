@@ -7,7 +7,11 @@ SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and GOOGLE_WEB_CLIENT_ID. Each value must
 format, and anything that looks like a secret is refused. The output file is git-ignored, and values are
 never printed.
 
-Usage (from the repo root): python3 tools/makePublicConfig.py [apps/diet] [--stand-in]
+Usage (from the repo root): python3 tools/makePublicConfig.py [apps/diet] [--stand-in | --environment]
+
+--environment reads the three values from the environment instead of .env, where a fork's iphone workflow puts its
+Actions variables when it publishes (IP3.5). They're public identifiers, so a fork keeps them as variables, never as
+secrets, and they're checked the same way.
 
 --stand-in writes stand-ins instead, for the iPhone check (IP3.4): the app reaches its sign-in screen and reads its
 saved sign-in, and its cloud address is on .invalid, a name that never exists, so nothing reaches a real cloud. A
@@ -15,7 +19,9 @@ release never has them, since tools/buildRelease.py always writes the file from 
 """
 
 import json
+import os
 import sys
+from collections.abc import Mapping
 from pathlib import Path
 
 repoRoot = Path(__file__).resolve().parents[1]
@@ -65,16 +71,20 @@ def readEnv(envText: str) -> dict[str, str]:
 
 
 def buildConfig(envText: str) -> tuple[dict[str, str], list[str]]:
-    """Returns (config, problems). The config holds only the allowed public values. Problems name every
-    missing, malformed or secret-looking value (by variable name only, never the value)."""
-    envValues = readEnv(envText)
+    """Returns (config, problems) for .env's text. The config holds only the allowed public values. Problems name
+    every missing, malformed or secret-looking value (by variable name only, never the value)."""
+    return checkValues(readEnv(envText), ".env")
+
+
+def checkValues(values: Mapping[str, str], where: str) -> tuple[dict[str, str], list[str]]:
+    """buildConfig for values from anywhere: `where` names it in the problems."""
     config, problems = {}, []
     for envName, (configName, isValid, expected) in allowedValues.items():
-        value = envValues.get(envName, "")
+        value = values.get(envName, "").strip()
         if any(marker in value for marker in secretMarkers):
-            problems.append(f"{envName} looks like a SECRET. Remove it from .env. The app must never contain it.")
+            problems.append(f"{envName} looks like a SECRET. Remove it from {where}. The app must never contain it.")
         elif not value:
-            problems.append(f"{envName} is missing or empty in .env")
+            problems.append(f"{envName} is missing or empty in {where}")
         elif not isValid(value):
             problems.append(f"{envName} doesn't look right (expected {expected})")
         else:
@@ -82,12 +92,15 @@ def buildConfig(envText: str) -> tuple[dict[str, str], list[str]]:
     return config, problems
 
 
-def writePublicConfig(output: Path = outputPath) -> list[str]:
-    """Writes publicConfig.json (Talon's unless another path is given). Returns the problems instead if there are
-    any (nothing is written then)."""
-    if not envPath.exists():
+def writePublicConfig(output: Path = outputPath, environment: Mapping[str, str] | None = None) -> list[str]:
+    """Writes publicConfig.json (Talon's unless another path is given), from .env or, when given, the environment's
+    values. Returns the problems instead if there are any (nothing is written then)."""
+    if environment is not None:
+        config, problems = checkValues(environment, "the Actions variables")
+    elif not envPath.exists():
         return [f"No .env found at {envPath}. Copy .env.example to .env and fill it in."]
-    config, problems = buildConfig(envPath.read_text(encoding="utf-8"))
+    else:
+        config, problems = buildConfig(envPath.read_text(encoding="utf-8"))
     if problems:
         return problems
     output.write_text(json.dumps(config, indent=2, sort_keys=True) + "\n", encoding="utf-8")
@@ -100,13 +113,13 @@ def writeStandIns(output: Path = outputPath) -> None:
 
 
 def main() -> int:
-    folders = [argument for argument in sys.argv[1:] if argument != "--stand-in"]
+    folders = [argument for argument in sys.argv[1:] if not argument.startswith("--")]
     output = repoRoot / folders[0] / "src" / "publicConfig.json" if folders else outputPath
     if "--stand-in" in sys.argv[1:]:
         writeStandIns(output)
         print(f"✅ Wrote {output.relative_to(repoRoot)} with stand-ins on .invalid, for a check build only")
         return 0
-    problems = writePublicConfig(output)
+    problems = writePublicConfig(output, os.environ if "--environment" in sys.argv[1:] else None)
     if problems:
         print("❌ publicConfig.json NOT written:")
         for problem in problems:
