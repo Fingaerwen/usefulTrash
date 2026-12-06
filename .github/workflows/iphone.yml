@@ -1,0 +1,129 @@
+# The iPhone check (IP3): builds Talon and Ambrosia for the iPhone on GitHub's Mac machines, with no signing and no
+# secret anywhere, and runs each in Apple's iPhone simulator with screenshots kept as artifacts. Nothing is published
+# from here: the check only proves the Swift halves of the extensions compile and both apps start.
+#
+# The builds have no publicConfig.json, so the apps start signed out without a cloud, which is all a check needs.
+# GitHub's own temporary job token is only allowed to read the repo here.
+name: iphone
+
+on:
+  workflow_dispatch:  # "Run workflow" on the Actions page
+  push:
+    branches: [main]
+    paths:
+      - "apps/**"
+      - "shared/**"
+      - "extensions/**"
+      - "tools/packageGuard.py"
+      - "tools/leakScan.py"
+      - "requirements.txt"
+      - ".github/workflows/iphone.yml"
+
+permissions:
+  contents: read
+
+concurrency:  # a newer push replaces a check still running
+  group: iphone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install the tools
+        run: python -m pip install --quiet -r requirements.txt
+      - name: Run the tests
+        run: python -m pytest -q -p no:cacheprovider
+
+  iphone:
+    needs: tests
+    runs-on: macos-latest
+    timeout-minutes: 120
+    strategy:
+      fail-fast: false
+      matrix:
+        app: [gym, diet]
+    env:
+      FLET_CLI_NO_RICH_OUTPUT: "1"  # plain lines in the log, no spinners
+      APP_FOLDER: apps/${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
+        with:
+          python-version: "3.14"
+      - name: Install the tools
+        run: python -m pip install --quiet -r requirements.txt
+
+      - name: Package guard before the build
+        run: python tools/packageGuard.py before "$APP_FOLDER"
+
+      - name: The iPhone's version number
+        id: version
+        run: |
+          # iOS takes numbers only, so 0.7-alpha is 0.7 on the iPhone (Problems still says 0.7-alpha).
+          python - "$APP_FOLDER/pyproject.toml" >> "$GITHUB_OUTPUT" <<'EOF'
+          import sys, tomllib
+          version = tomllib.load(open(sys.argv[1], "rb"))["project"]["version"]
+          print("number=" + version.split("-")[0])
+          EOF
+
+      - name: Build for the iPhone (unsigned)
+        working-directory: ${{ env.APP_FOLDER }}
+        run: flet build ipa --yes --verbose --build-version "${{ steps.version.outputs.number }}"
+
+      - name: Build for the simulator
+        working-directory: ${{ env.APP_FOLDER }}
+        run: flet build ios-simulator --yes --verbose --build-version "${{ steps.version.outputs.number }}"
+
+      - name: Package guard after the build
+        run: |
+          echo "Python packages in the build:"
+          find "$APP_FOLDER/build/site-packages" -maxdepth 2 -name '*.dist-info' | sort
+          python tools/packageGuard.py after "$APP_FOLDER"
+
+      - name: Leak scan
+        run: python tools/leakScan.py "$APP_FOLDER/build/ipa" "$APP_FOLDER/build/ios-simulator"
+
+      - name: Start it in the simulator
+        run: |
+          out="$RUNNER_TEMP/iphoneCheck"
+          mkdir -p "$out"
+          app=$(find "$APP_FOLDER/build/ios-simulator" -maxdepth 1 -name '*.app' | head -n 1)
+          bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          device=$(xcrun simctl list devices available --json | python -c '
+          import json, sys
+          runtimes = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for runtime, devices in sorted(runtimes.items(), reverse=True) if "iOS" in runtime
+                     for d in devices if d["name"].startswith("iPhone")))')
+          echo "$app ($bundle) on $device"
+          xcrun simctl boot "$device"
+          xcrun simctl bootstatus "$device" -b
+          xcrun simctl install "$device" "$app"
+          started=$(date +%s)
+          xcrun simctl launch --stdout="$out/app.log" --stderr="$out/app.log" "$device" "$bundle"
+          for at in 5 15 30 60; do
+            wait=$(( started + at - $(date +%s) ))
+            if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
+            xcrun simctl io "$device" screenshot "$out/${{ matrix.app }}After${at}s.png"
+          done
+          xcrun simctl spawn "$device" log show --last 3m --style compact \
+            --predicate 'process == "Runner"' > "$out/system.log" || true
+          tail -n 60 "$out/app.log" || true
+
+      - name: Keep the screenshots and logs
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: iphoneCheck-${{ matrix.app }}
+          path: ${{ runner.temp }}/iphoneCheck
+          retention-days: 14
+          if-no-files-found: ignore

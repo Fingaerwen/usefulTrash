@@ -20,3 +20,5 @@ flutter:
       android:
         package: io.github.fingaerwen.weighinnotify
         pluginClass: WeighInNotifyPlugin
+      ios:
+        pluginClass: WeighInNotifyPlugin  # ios/Classes/WeighInNotifyPlugin.swift (IP1)
