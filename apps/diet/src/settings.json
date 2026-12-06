@@ -1,0 +1,8 @@
+{
+  "shakeWaterMl": 600,
+  "workoutWaterMl": 1300,
+  "eveningReminderAt": "20:00",
+  "cookingReminderAheadMin": 60,
+  "cookingQuietFrom": "22:00",
+  "cookingQuietUntil": "07:00"
+}

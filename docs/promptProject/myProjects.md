@@ -43,8 +43,11 @@ Used to be called Gym Tracker, and Talos for a while.
 - `docs/plan.md`: the suite's rules and Talon's plan. `apps/diet/docs/plan.md`: Ambrosia's plan. Every decision
   gets an ID there (AM16.2 is Ambrosia's, the others have their own letters), and Claude Code reads these first.
 - `docs/setup.md`: release steps and the checks on my phone.
-- `apps/diet/GLOSSARY.md`: Ambrosia's own words, each with the words to avoid. `GLOSSARY-MAP.md` says which app has
-  which glossary (Talon gets one once a word of its own is settled).
+- `apps/diet/GLOSSARY.md` and `apps/gym/GLOSSARY.md`: each app's own words, each with the words to avoid.
+  `GLOSSARY-MAP.md` says which app has which glossary.
+- **Settings files** (`apps/gym/src/settings.json`, `apps/diet/src/settings.json`): the reminders' times and texts
+  and the water that adds itself. A reminder switches off with an empty time. A fork puts its own values in
+  `mySettings.json` beside them.
 - **Cloud upgrades** are numbered SQL files I paste into Supabase myself. They can't be undone, so Claude Code
   treats them carefully.
 

@@ -40,6 +40,7 @@ from ambrosia.rules.targets import (
 )
 from ambrosia.rules.shake import isShake
 from ambrosia.rules.today import DayView, DayWater, drinkWaterFrom
+from ambrosia.settings import AmbrosiaSettings, loadSettings
 from ambrosia.rules.week import WeekView, weekView, weighIns
 from usefulShared.training.schedule import LoggedWorkout, isFinished
 from usefulShared.training.workouts import importedPlans, loggedExercises, loggedWorkouts
@@ -82,7 +83,8 @@ class HistoryDay:
 
 
 class AmbrosiaState:
-    def __init__(self):
+    def __init__(self, settings: AmbrosiaSettings | None = None):
+        self.settings = settings or loadSettings()  # the water shakes and Talon's workouts add (SE1)
         self.rows: dict[str, dict[str, dict[str, Any]]] = {}
         self.foods: dict[str, Food] = {}
         self.logs: list[LoggedFood] = []
@@ -139,7 +141,8 @@ class AmbrosiaState:
         workout = any(workout.date == date and workout.counts and isFinished(workout, today)
                       for workout in self.workouts)
         drinks = sum(log.grams for log in self.logs if log.date == date and addsDrinkWater(log, self.drinksFrom))
-        return DayWater(self.water.get(date, 0), shakes, workout, round(drinks))
+        return DayWater(self.water.get(date, 0), shakes, workout, round(drinks), self.settings.shakeWaterMl,
+                        self.settings.workoutWaterMl)
 
     def _shakeWithWater(self, log: LoggedFood) -> bool:
         return isShake(log.foodId, self.userId) and addsShakeWater(log.meal)

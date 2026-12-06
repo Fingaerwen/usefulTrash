@@ -4,13 +4,19 @@ import datetime as dt
 from zoneinfo import ZoneInfo
 
 from ambrosia.rules.foods import Values
-from ambrosia.rules.reminder import Reminder, eveningReminder, leftOf, leftText
+from ambrosia.rules import reminder as rules
+from ambrosia.rules.reminder import Reminder, leftOf, leftText
 from ambrosia.rules.targets import DayTargets
 from ambrosia.rules.today import DayView
 
 helsinki = ZoneInfo("Europe/Helsinki")
 left = Values(720.4, 35.4)
 full = Values(3200, 160)
+eight = dt.time(20)  # your settings' eveningReminderAt (SE1)
+
+
+def eveningReminder(now, zone, todayLeft, tomorrowLeft, at=eight):
+    return rules.eveningReminder(now, zone, todayLeft, tomorrowLeft, at)
 
 
 def at(day: int, hour: int, minute: int = 0, month: int = 12, year: int = 2026) -> dt.datetime:
@@ -61,3 +67,10 @@ def testWhatsLeftOfADay():
     day = DayView(monday, "training", DayTargets(3200, 160, 90, 440), Values(1600, 101, 45, 199))
     assert leftOf(day) == Values(1600, 59)
     assert leftOf(DayView(monday, "training", None, Values(500, 20))) is None
+
+
+def testAnotherTimeOrNone():
+    """A fork's settings: the reminder at 19:30, or switched off (null) with no reminder at all (SE1)."""
+    assert eveningReminder(at(1, 13), helsinki, left, full, dt.time(19, 30)).at == at(1, 19, 30)
+    assert eveningReminder(at(1, 19, 45), helsinki, left, full, dt.time(19, 30)).at == at(2, 19, 30)
+    assert eveningReminder(at(1, 13), helsinki, left, full, None) is None

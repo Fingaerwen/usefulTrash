@@ -1,10 +1,10 @@
-"""Tests for the workout shake reminder's days (NT1.4, gym/rules/workoutShake.py): 04:30 on each day the plan in
-effect has a session, the flex day included, sent to the phone as `date:weekdays` parts. Days are counted from
-Monday 5 Oct 2026."""
+"""Tests for the workout shake reminder's days (NT1.4, gym/rules/workoutShake.py): each day the plan in effect has a
+session, the flex day included, sent to the phone as `date:weekdays` parts. Its time and text are settings (SE1,
+tests/gym/testSettings.py). Days are counted from Monday 5 Oct 2026."""
 
 import datetime as dt
 
-from gym.rules.workoutShake import sessionWeekdays, shakeAt, shakeDays, shakeDaysText, shakeText, shakeTitle
+from gym.rules.workoutShake import sessionWeekdays, shakeDays, shakeDaysText, shakeTitle
 from usefulShared.training.schedule import PlanStart, ScheduleDay
 
 monday = dt.date(2026, 10, 5)
@@ -23,10 +23,8 @@ def plan(planImportId: str, startDay: int, days=mondayToSaturday, importedHour: 
     return PlanStart(planImportId, day(startDay), importedAt, days, 5)
 
 
-def testTheReminderSaysWhatYouAskedFor():
-    assert shakeAt == (4, 30)
+def testTheReminderIsCalledWorkoutShake():
     assert shakeTitle == "Workout shake"
-    assert shakeText == "Workout shake: 45 g protein, 40 g malto, 1 tbsp creatine, 1 caffeine tablet, 600 ml water."
 
 
 def testEveryDayWithASessionTheFlexDayIncluded():

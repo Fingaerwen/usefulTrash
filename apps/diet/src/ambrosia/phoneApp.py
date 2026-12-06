@@ -158,7 +158,7 @@ class PhoneApp(AmbrosiaBase):
         today = self.localToday()
         tomorrow = today + dt.timedelta(days=1)
         return eveningReminder(self.clock(), self.zone, leftOf(self.state.dayView(today, today)),
-                               leftOf(self.state.dayView(tomorrow, today, ahead=True)))
+                               leftOf(self.state.dayView(tomorrow, today, ahead=True)), self.settings.eveningReminderAt)
 
     def cookReminder(self) -> Reminder | None:
         """The next meal's cooking reminder (rules/nextMeal.py), whether or not it has gone off yet."""

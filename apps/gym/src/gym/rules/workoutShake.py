@@ -1,4 +1,5 @@
-"""The workout shake reminder (NT1.4): at 04:30 on each day your training plan has a session.
+"""The workout shake reminder (NT1.4): on each day your training plan has a session, at the time and with the text in
+Talon's settings (SE1, gym/settings.py).
 
 Pure logic: no screen, database, network or clock. A day has a session when the plan in effect that day doesn't
 make it a rest day. The flex day always has one (a missed session, or its own bonus), so it counts.
@@ -14,9 +15,7 @@ from collections.abc import Iterable
 
 from usefulShared.training.schedule import PlanStart, planInEffect
 
-shakeAt = (4, 30)
 shakeTitle = "Workout shake"
-shakeText = "Workout shake: 45 g protein, 40 g malto, 1 tbsp creatine, 1 caffeine tablet, 600 ml water."
 
 
 def sessionWeekdays(plan: PlanStart) -> tuple[int, ...]:

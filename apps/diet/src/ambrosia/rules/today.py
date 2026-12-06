@@ -8,31 +8,31 @@ from ambrosia.rules.foods import LoggedFood, Values, mealsOn
 from ambrosia.rules.targets import DayTargets
 
 
-shakeWaterMl = 600  # each protein shake comes with this much water (AM12.4)
-workoutWaterMl = 1300  # drunk at a finished Talon workout that counts (AM12.4)
 drinkWaterFrom: dt.date | None = dt.date(2026, 12, 3)  # Drinks add water on days from 3 Dec 2026 on, the day after
 # Ambrosia 0.4-alpha's release (AM17.3, AM17.4). Days before keep their water
 
 
 @dataclass(frozen=True, slots=True)
 class DayWater:
-    """A day's water and where it comes from (AM12.4): what you added with +250 ml or the pencil, 600 ml for each
-    protein shake that day outside Workout (AM15.3), 1.3 L when Talon has a finished workout that counts, and the
-    Drinks' ml (AM17.2). Only what you added is stored, the rest is worked out, so a deleted shake, drink or workout
-    takes its water with it (AM12.5)."""
+    """A day's water and where it comes from (AM12.4): what you added with +250 ml or the pencil, the settings'
+    shakeWaterMl for each protein shake that day outside Workout (AM15.3, 600 ml for you), their workoutWaterMl when
+    Talon has a finished workout that counts (1.3 L for you), and the Drinks' ml (AM17.2). Only what you added is
+    stored, the rest is worked out, so a deleted shake, drink or workout takes its water with it (AM12.5)."""
 
     byHandMl: int = 0
     shakes: int = 0
     workout: bool = False
     drinksMl: int = 0
+    shakeWaterMl: int = 0  # what each shake adds, from the settings (SE1)
+    workoutWaterMl: int = 0  # what the workout adds, from the settings (SE1)
 
     @property
     def shakesMl(self) -> int:
-        return self.shakes * shakeWaterMl
+        return self.shakes * self.shakeWaterMl
 
     @property
     def workoutMl(self) -> int:
-        return workoutWaterMl if self.workout else 0
+        return self.workoutWaterMl if self.workout else 0
 
     @property
     def totalMl(self) -> int:

@@ -33,6 +33,7 @@ from ambrosia.rules.week import mondayOf
 from ambrosia.sources.genericFoods import GenericFoods
 from ambrosia.sources.openFoodFacts import FoodSourceError, OpenFoodFacts, Product
 from ambrosia.sources.sKaupat import PageChanged, SKaupat
+from ambrosia.settings import AmbrosiaSettings, loadSettings
 from ambrosia.state import AmbrosiaState
 from ambrosia.tables import appSchema
 from usefulShared.backup.backupJob import lastBackupText
@@ -52,14 +53,16 @@ class AmbrosiaBase:
 
     def __init__(self, config: dict[str, str], services: Any, log: AppLog, clock: Callable[[], dt.datetime],
                  localToday: Callable[[], dt.date], foodSource: OpenFoodFacts | None = None,
-                 genericFoods: GenericFoods | None = None, shopSource: SKaupat | None = None):
+                 genericFoods: GenericFoods | None = None, shopSource: SKaupat | None = None,
+                 settings: AmbrosiaSettings | None = None):
         self.config = config  # the public identifiers only (K2a)
+        self.settings = settings or loadSettings()  # settings.json and a fork's mySettings.json (SE1)
         self.services = services
         self.log = log
         self.clock = clock
         self.localToday = localToday  # this device's calendar date (16.4c)
         self.model = AppModel()
-        self.state = AmbrosiaState()
+        self.state = AmbrosiaState(self.settings)
         self.session = None  # usefulShared.signIn.sessionKeeper.SessionKeeper once started
         self.userId = ""
         self.actions: AmbrosiaActions | None = None  # once signed in
@@ -516,7 +519,7 @@ class AmbrosiaBase:
         """The next meal: the newest finish time plus Between meals from the targets in effect today. None without
         either."""
         gap = self.model.targets.mealGapMin if self.model.targets is not None else None
-        return nextMeal(self.state.newestFinish(), gap, self.zone)
+        return nextMeal(self.state.newestFinish(), gap, self.zone, self.settings.cookAhead, self.settings.quietHours)
 
     async def finishMeal(self, date: dt.date, meal: str) -> None:
         """Finish meal on one of today's meals: now is its finish time. A card drawn before midnight and tapped after

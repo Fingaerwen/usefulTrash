@@ -13,6 +13,7 @@ from gym.planImporter import answerQuestions, askSwitch, finishImport, startImpo
 from usefulShared.training.planFile import dropSuffix
 from gym.rules.stats import summaryBanner, weighInBanner
 from gym.rules.today import ExerciseLine, SetDone, TodayView, restAlertText, restOverText
+from gym.settings import TalonSettings, loadSettings
 from gym.state import GymState, PlanEntry
 from gym.tables import appSchema
 from usefulShared.backup.backupJob import lastBackupText
@@ -27,8 +28,9 @@ class AppBase:
     stepsDaysBack: int | None = 7  # Week's calendar: how far back steps can be entered (SC4.1). None = any day
 
     def __init__(self, config: dict[str, str], services: Any, log: AppLog, clock: Callable[[], dt.datetime],
-                 localToday: Callable[[], dt.date]):
+                 localToday: Callable[[], dt.date], settings: TalonSettings | None = None):
         self.config = config  # the public identifiers only (K2a)
+        self.settings = settings or loadSettings()  # settings.json and a fork's mySettings.json (SE1)
         self.services = services
         self.log = log
         self.clock = clock

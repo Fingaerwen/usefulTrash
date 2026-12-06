@@ -14,7 +14,6 @@ on a day the phone can't edit any more. Its other values stay as they were logge
 import flet as ft
 
 from ambrosia.rules.foods import addsShakeWater, mealNames
-from ambrosia.rules.today import shakeWaterMl
 from ambrosia.screens.common import Notice, backButton, dayText
 from ambrosia.screens.look import (
     card,
@@ -59,7 +58,8 @@ def ShakeScreen(app, model):
             raise ValueError
         tile = statTile("This entry" if opened else "This adds", f"{kcal:,.0f} kcal",
                         f"P {_number(proteinG)} g · F {_number(fatG)} g · C {_number(carbsG)} g"
-                        + (f" · {shakeWaterMl} ml water" if addsShakeWater(meal) else ""), expand=False, size=26)
+                        + (f" · {app.settings.shakeWaterMl} ml water" if addsShakeWater(meal) else ""),
+                        expand=False, size=26)
     except ValueError:
         proteinG = None
         tile = faint(f"Type the protein in grams, at most the {_number(powderG)} g of powder.")

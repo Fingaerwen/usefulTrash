@@ -16,7 +16,7 @@ from gym.appBase import AppBase
 from gym.model import SyncFacts
 from gym.rules.health import changedDays, readHealthDays, readWindow
 from gym.rules.today import restOverText
-from gym.rules.workoutShake import shakeAt, shakeDays, shakeDaysText, shakeText, shakeTitle
+from gym.rules.workoutShake import shakeDays, shakeDaysText, shakeTitle
 from gym.phoneSteps import phoneSteps
 from usefulShared.signIn.signInFlow import signInWithGoogle
 from gym.tables import appSchema, appTables
@@ -30,8 +30,7 @@ from usefulShared.sync.syncEngine import SyncEngine, SyncLoop, SyncOutcome
 
 databaseName = "gymTracker.sqlite3"
 notSyncedAfter = dt.timedelta(days=3)  # the "Not synced" banner (G9.2b)
-creatineAt = (8, 0)  # the daily creatine reminder (WD3.8)
-weighInAt = (5, 7, 0)  # the weekly weigh-in reminder: Friday (ISO weekday 5) at 07:00 (G9.1, NT1.2)
+weighInWeekday = 5  # the weigh-in reminder's day: Friday, ISO numbered (G9.1, NT1.2). Its time is a setting (SE1)
 healthReadEvery = dt.timedelta(minutes=1)  # coming back on screen reads Health Connect at most this often (HC1.2)
 
 
@@ -52,8 +51,9 @@ class PhoneApp(AppBase):
 
     def __init__(self, config: dict[str, str], folder: str, services: PhoneServices, log: AppLog,
                  clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC),
-                 localToday: Callable[[], dt.date] = dt.date.today, cloud: Any = None, drive: Any = None):
-        super().__init__(config, services, log, clock, localToday)
+                 localToday: Callable[[], dt.date] = dt.date.today, cloud: Any = None, drive: Any = None,
+                 settings: Any = None):
+        super().__init__(config, services, log, clock, localToday, settings)
         self.folder = folder
         self.injectedCloud = cloud  # None: the real Supabase project. Tests pass a stand-in
         self.drive = drive or DriveApi()  # Google Drive, for the automatic backup (F14.1). Tests pass a stand-in
@@ -128,23 +128,31 @@ class PhoneApp(AppBase):
         self.remindersTask = asyncio.get_running_loop().create_task(self.scheduleReminders())
 
     async def scheduleReminders(self) -> None:
-        """The daily creatine reminder at 08:00 (WD3.8), the Friday weigh-in at 07:00 (G9.1, NT1.2) and the workout
-        shake at 04:30 on the days your plan has a session (NT1.4), set again at every start (each replaces itself).
-        Android 13+ asks once whether the app may notify. A no just means no reminders, never an error."""
+        """The daily creatine reminder (WD3.8), the Friday weigh-in (G9.1, NT1.2) and the workout shake on the days
+        your plan has a session (NT1.4), at the times in the settings (SE1), set again at every start (each replaces
+        itself). One switched off in the settings is cancelled, in case an earlier start set it. Android 13+ asks
+        once whether the app may notify. A no just means no reminders, never an error."""
+        notifier = self.services.notifier
         try:
-            if not await self.services.notifier.requestPermission():
+            if not await notifier.requestPermission():
                 self.log.info("reminders", "notifications aren't allowed, so there are no reminders")
                 return
             self.remindersAllowed = True
             self.updateShake()
-            hour, minute = creatineAt
-            await self.services.notifier.scheduleDaily(hour, minute, "Creatine", "Time for your creatine")
+            at = self.settings.creatineReminderAt
+            if at is None:
+                await notifier.cancelDaily()
+            else:
+                await notifier.scheduleDaily(at.hour, at.minute, "Creatine", "Time for your creatine")
         except Exception as problem:  # the app works the same without it
             self.log.problem("reminders", "The creatine reminder couldn't be set.", type(problem).__name__)
             return
         try:
-            weekday, hour, minute = weighInAt
-            await self.services.notifier.scheduleWeekly(weekday, hour, minute, "Weigh-in", "Time to weigh in")
+            at = self.settings.weighInReminderAt
+            if at is None:
+                await notifier.cancelWeekly()
+            else:
+                await notifier.scheduleWeekly(weighInWeekday, at.hour, at.minute, "Weigh-in", "Time to weigh in")
         except Exception as problem:
             self.log.problem("reminders", "The weigh-in reminder couldn't be set.", type(problem).__name__)
 
@@ -161,7 +169,8 @@ class PhoneApp(AppBase):
             if self.mainLoop is not None:
                 self.mainLoop.call_soon_threadsafe(self.updateShake)
             return
-        days = shakeDaysText(shakeDays([imported.start for imported in self.state.plans], self.localToday()))
+        days = (None if self.settings.workoutShakeReminderAt is None  # switched off in the settings (SE1)
+                else shakeDaysText(shakeDays([imported.start for imported in self.state.plans], self.localToday())))
         if days != self.shakeFor:
             self.shakeFor = days
             self.shakeTask = loop.create_task(self._setShake(days, self.shakeTask))
@@ -174,8 +183,9 @@ class PhoneApp(AppBase):
             if days is None:
                 await self.services.notifier.cancelShake()
             else:
-                hour, minute = shakeAt
-                await self.services.notifier.scheduleShake(days, hour, minute, shakeTitle, shakeText)
+                at = self.settings.workoutShakeReminderAt
+                await self.services.notifier.scheduleShake(days, at.hour, at.minute, shakeTitle,
+                                                           self.settings.workoutShakeReminderText)
         except Exception as problem:  # tried again at the next refresh
             self.shakeFor = False
             self.log.problem("reminders", "The workout shake reminder couldn't be set.", type(problem).__name__)

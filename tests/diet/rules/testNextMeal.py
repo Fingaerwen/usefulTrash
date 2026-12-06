@@ -3,19 +3,21 @@
 import datetime as dt
 from zoneinfo import ZoneInfo
 
-from ambrosia.rules.nextMeal import (
-    NextMeal,
-    clockText,
-    cookingReminder,
-    gapText,
-    isQuiet,
-    nextMeal,
-    nextMealText,
-    showsOn,
-)
+from ambrosia.rules import nextMeal as rules
+from ambrosia.rules.nextMeal import NextMeal, clockText, cookingReminder, gapText, nextMealText, showsOn
 from ambrosia.rules.reminder import Reminder
 
 helsinki = ZoneInfo("Europe/Helsinki")
+anHour = dt.timedelta(hours=1)  # your settings (SE1): an hour ahead, quiet from 22:00 up to 07:00
+overnight = (dt.time(22), dt.time(7))
+
+
+def nextMeal(finishedAt, gapMin, zone, ahead=anHour, quietHours=overnight):
+    return rules.nextMeal(finishedAt, gapMin, zone, ahead, quietHours)
+
+
+def isQuiet(moment, zone, hours=overnight):
+    return rules.isQuiet(moment, zone, hours)
 
 
 def at(day: int, hour: int, minute: int = 0, month: int = 12, year: int = 2026) -> dt.datetime:
@@ -98,3 +100,31 @@ def testTheClockIsReadInTheZoneGiven():
 
 def testTheGapInWords():
     assert [gapText(minutes) for minutes in (180, 210, 45, 60, 720)] == ["3 h", "3 h 30 min", "45 min", "1 h", "12 h"]
+
+
+def testTheCookingReminderSwitchedOffStillSaysTheNextMeal():
+    """cookingReminderAheadMin null (SE1): no reminder and no quiet note, the next meal still shows."""
+    meal = nextMeal(at(1, 12, 10), 180, helsinki, ahead=None)
+    assert meal == NextMeal(at(1, 12, 10), at(1, 15, 10), None, quiet=False)
+    assert cookingReminder(meal, helsinki) is None
+    assert nextMealText(meal, helsinki) == "Next meal 15:10"
+    assert nextMealText(nextMeal(at(1, 22, 30), 180, helsinki, ahead=None), helsinki) == "Next meal 01:30"
+
+
+def testAnotherLeadTimeAndQuietHours():
+    """A fork's settings: half an hour ahead, quiet from 23:00 up to 06:00, or no quiet hours at all."""
+    halfHour = dt.timedelta(minutes=30)
+    assert nextMeal(at(1, 12, 10), 180, helsinki, ahead=halfHour).reminderAt == at(1, 14, 40)
+    shorter = (dt.time(23), dt.time(6))
+    assert nextMeal(at(1, 20), 180, helsinki, quietHours=shorter).reminderAt == at(1, 22)
+    assert nextMeal(at(1, 21), 180, helsinki, quietHours=shorter).reminderAt is None  # 23:00 itself is quiet
+    assert nextMeal(at(1, 22, 30), 180, helsinki, quietHours=None).reminderAt == at(2, 0, 30)
+    assert nextMeal(at(1, 12), 30, helsinki, ahead=dt.timedelta(minutes=20)).reminderAt == at(1, 12, 10)
+
+
+def testQuietHoursWithinOneDay():
+    """Quiet hours that don't wrap past midnight count from the first time up to the second."""
+    lunch = (dt.time(13), dt.time(15))
+    assert isQuiet(at(1, 13), helsinki, lunch) and isQuiet(at(1, 14, 59), helsinki, lunch)
+    assert not isQuiet(at(1, 15), helsinki, lunch) and not isQuiet(at(1, 12, 59), helsinki, lunch)
+    assert not isQuiet(at(1, 3), helsinki, None)

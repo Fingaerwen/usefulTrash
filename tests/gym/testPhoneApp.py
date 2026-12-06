@@ -18,7 +18,7 @@ from usefulTestKit import FakeClock, userA, userB
 from gym.model import appVersion
 from usefulShared.backup.driveApi import DriveApi
 from gym.phoneApp import PhoneApp
-from gym.rules.workoutShake import shakeText
+from gym.settings import loadSettings
 from gym.screens.root import GymApp
 from gym.tables import appSchema, tablesByName
 from usefulShared.platform.appLog import AppLog
@@ -27,6 +27,7 @@ from usefulShared.tables import newRowId, toCloud
 
 repoRoot = Path(__file__).resolve().parents[2]
 monday = dt.date(2026, 10, 12)
+shakeText = loadSettings().workoutShakeReminderText  # the repo's settings (SE1)
 config = {"supabaseUrl": "https://example.supabase.co", "supabasePublishableKey": "testPublishableKey",
           "googleWebClientId": "testClientId"}
 
@@ -98,6 +99,14 @@ class FakeNotifier:
     async def scheduleWeekly(self, isoWeekday: int, hour: int, minute: int, title: str, body: str) -> str:
         self.weekly = (isoWeekday, hour, minute, title, body)
         return f"2026-10-16 {hour:02d}:{minute:02d}"
+
+    async def cancelDaily(self) -> bool:
+        self.daily = "cancelled"
+        return True
+
+    async def cancelWeekly(self) -> bool:
+        self.weekly = "cancelled"
+        return True
 
     async def scheduleRest(self, seconds: int, title: str, body: str) -> str:
         self.rests.append((seconds, title, body))
@@ -171,11 +180,12 @@ class Phone:
         self.clock = FakeClock(dt.datetime(2026, 10, 12, 17, 0, tzinfo=dt.UTC))
         self.loop = asyncio.new_event_loop()
         useLoop(self.loop)
+        self.settings = None  # None: the repo's settings.json (SE1)
         self.app = self.restart()
 
     def restart(self) -> PhoneApp:
         self.app = PhoneApp(config, str(self.folder), self.services, AppLog(str(self.folder), self.clock), self.clock,
-                            lambda: monday, cloud=self.cloud, drive=DriveApi(self.drive))
+                            lambda: monday, cloud=self.cloud, drive=DriveApi(self.drive), settings=self.settings)
         self.run(self.app.start())
         return self.app
 
@@ -1278,6 +1288,28 @@ def testAWorkoutShakeReminderThatCouldntBeSetIsTriedAgain(phone, cloud):
     assert "The workout shake reminder couldn't be set." in (phone.folder / "appLog.txt").read_text()
     phone.app.refresh()
     assert shakeSet(phone) == [("2026-10-12:1,3,5,6", 4, 30, "Workout shake", shakeText)]
+
+
+def testRemindersFollowTheSettings(phone, cloud):
+    """SE1: a fork's settings move the reminders and change the shake's text. Each one switched off (null) is
+    cancelled at the next start, in case an earlier start set it."""
+    planInCloud(cloud)
+    signedIn(phone)
+    shakeSet(phone)
+    phone.settings = dataclasses.replace(loadSettings(), workoutShakeReminderAt=dt.time(5, 15),
+                                         workoutShakeReminderText="Shake time.", creatineReminderAt=dt.time(9, 5),
+                                         weighInReminderAt=dt.time(6, 30))
+    phone.restart()
+    assert shakeSet(phone)[-1] == ("2026-10-12:1,3,5,6", 5, 15, "Workout shake", "Shake time.")
+    assert phone.services.notifier.daily == (9, 5, "Creatine", "Time for your creatine")
+    assert phone.services.notifier.weekly == (5, 6, 30, "Weigh-in", "Time to weigh in")  # still Friday
+    phone.settings = dataclasses.replace(phone.settings, workoutShakeReminderAt=None, creatineReminderAt=None,
+                                         weighInReminderAt=None)
+    phone.restart()
+    assert shakeSet(phone)[-1] is None
+    assert phone.services.notifier.daily == "cancelled" and phone.services.notifier.weekly == "cancelled"
+    phone.app.refresh()  # a refresh doesn't bring the shake back
+    assert shakeSet(phone)[-1] is None
 
 
 def testNoWorkoutShakeReminderWithoutNotifications(phone, cloud):

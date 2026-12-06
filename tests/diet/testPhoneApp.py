@@ -4,6 +4,7 @@ waiting for upgrade 003, signing out, the bulk check's Apply waiting for a sync 
 Problems page."""
 
 import asyncio
+import dataclasses
 import datetime as dt
 import json
 import subprocess
@@ -21,6 +22,7 @@ from ambrosia.model import appVersion
 from ambrosia.phoneApp import PhoneApp
 from ambrosia.rules.foods import Food, Values
 from ambrosia.screens.root import AmbrosiaApp
+from ambrosia.settings import loadSettings
 from ambrosia.sources.openFoodFacts import OpenFoodFacts
 from ambrosia.sources.sKaupat import SKaupat
 from ambrosia.tables import appSchema
@@ -45,6 +47,7 @@ class Phone:
         self.drive = DriveStandIn()
         self.loop = asyncio.new_event_loop()
         useLoop(self.loop)
+        self.settings = None  # None: the repo's settings.json (SE1)
         self.app = self.restart()
 
     def restart(self) -> PhoneApp:
@@ -52,7 +55,7 @@ class Phone:
         self.app = PhoneApp(config, str(self.folder), self.services, AppLog(str(self.folder), self.clock), self.clock,
                             lambda: self.clock().date(), cloud=self.cloud, drive=DriveApi(self.drive),
                             foodSource=OpenFoodFacts("0.1-alpha", net, clock=lambda: 1e12),
-                            shopSource=SKaupat("0.1-alpha", FakeSKaupat()), zone=dt.UTC)
+                            shopSource=SKaupat("0.1-alpha", FakeSKaupat()), zone=dt.UTC, settings=self.settings)
         self.run(self.app.start())
         return self.app
 
@@ -564,6 +567,26 @@ def testFinishingAMealSetsTheCookingReminderAnHourBeforeTheNextMeal(phone, cloud
     app.refresh()
     settled(phone)
     assert len(notifier.cook) == count
+
+
+def testRemindersAndWaterFollowTheSettings(phone, cloud, clock):
+    """SE1: a fork that switches both reminders off gets neither, while Today still says the next meal, and its own
+    water per shake and per Talon workout counts on the water card."""
+    bulk(cloud)
+    phone.settings = dataclasses.replace(loadSettings(), eveningReminderAt=None, cookingReminderAheadMin=None,
+                                         shakeWaterMl=450, workoutWaterMl=900)
+    phone.restart()
+    signedIn(phone)
+    app = phone.app
+    notifier = settled(phone)
+    assert notifier.left == [None] and notifier.cook == [None]  # any old ones are cancelled at the start
+    phone.run(app.actions.logFood(sixthDec, "lunch", oats, "grams", 100))
+    phone.run(app.finishMeal(sixthDec, "lunch"))
+    settled(phone)
+    assert notifier.left == [None] and notifier.cook == [None]
+    assert "Next meal 14:00" in phone.texts()
+    water = app.state.dayWater(sixthDec, sixthDec)
+    assert (water.shakeWaterMl, water.workoutWaterMl) == (450, 900)
 
 
 def testUndoAndANewFinishMoveTheCookingReminder(phone, cloud, clock):

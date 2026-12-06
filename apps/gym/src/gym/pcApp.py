@@ -58,8 +58,9 @@ class PcApp(AppBase):
 
     def __init__(self, config: dict[str, str], services: Any, log: AppLog,
                  clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC),
-                 localToday: Callable[[], dt.date] = dt.date.today, cloud: Any = None, drive: Any = None):
-        super().__init__(config, services, log, clock, localToday)
+                 localToday: Callable[[], dt.date] = dt.date.today, cloud: Any = None, drive: Any = None,
+                 settings: Any = None):
+        super().__init__(config, services, log, clock, localToday, settings)
         self.injectedCloud = cloud
         self.drive = drive or DriveApi(browserTransport)  # Back up now (BK1.1). Tests pass a stand-in
         self.cloud: Any = None

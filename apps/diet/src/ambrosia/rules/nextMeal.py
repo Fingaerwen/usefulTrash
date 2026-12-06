@@ -2,8 +2,10 @@
 
 Finishing a meal stamps the moment you tapped Finish meal: its finish time. The next meal is the newest finish time
 plus Between meals (the targets file's mealGapMin), so finishing a meal again moves it. The cooking reminder goes off
-an hour before the next meal, unless that falls overnight, from 22:00 up to 07:00 (your choice: a cooking reminder
-at 00:30 is no use), or Between meals is an hour or less. Without Between meals in the targets file there's neither.
+the settings' cookingReminderAheadMin before the next meal (an hour for you, SE1), unless that falls in the quiet
+hours overnight (22:00 up to 07:00 for you: a cooking reminder at 00:30 is no use), or Between meals is that long or
+shorter. Without Between meals in the targets file there's neither. Switched off in the settings, Today still says
+the next meal.
 
 Nothing here reads a database or the clock: now and the time zone are passed in.
 """
@@ -13,9 +15,6 @@ from dataclasses import dataclass
 
 from ambrosia.rules.reminder import Reminder
 
-cookAhead = dt.timedelta(hours=1)  # the reminder goes off this long before the next meal
-quietFrom = dt.time(22, 0)  # no reminder from here...
-quietUntil = dt.time(7, 0)  # ...up to here
 title = "Start cooking"
 
 
@@ -25,25 +24,32 @@ class NextMeal:
 
     finishedAt: dt.datetime  # the newest Finish meal tap, with its time zone
     at: dt.datetime  # finishedAt plus Between meals
-    reminderAt: dt.datetime | None  # an hour before. None overnight (quiet) or with an hour or less between meals
-    quiet: bool  # no reminder because it would go off overnight
+    reminderAt: dt.datetime | None  # ahead of it. None when quiet, switched off, or with too little between meals
+    quiet: bool  # no reminder because it would go off in the quiet hours
 
 
-def isQuiet(moment: dt.datetime, zone: dt.tzinfo | None) -> bool:
-    """True from 22:00 up to 07:00 on the clock of `zone`, or this device's when it's None."""
+def isQuiet(moment: dt.datetime, zone: dt.tzinfo | None, hours: tuple[dt.time, dt.time] | None) -> bool:
+    """True from the first time up to the second on the clock of `zone`, or this device's when it's None. Hours that
+    wrap past midnight (22:00 to 07:00) and ones that don't (13:00 to 15:00) both work. None: never quiet."""
+    if hours is None:
+        return False
+    start, end = hours
     clock = moment.astimezone(zone).time()
-    return clock >= quietFrom or clock < quietUntil
+    return (clock >= start or clock < end) if start > end else start <= clock < end
 
 
-def nextMeal(finishedAt: dt.datetime | None, gapMin: int | None, zone: dt.tzinfo | None) -> NextMeal | None:
-    """The next meal after the newest finish (finishedAt + gapMin), and its cooking reminder an hour before unless
-    that's overnight or comes at or before the finish itself (a gap of an hour or less). None without a finish or a
-    meal gap."""
+def nextMeal(finishedAt: dt.datetime | None, gapMin: int | None, zone: dt.tzinfo | None,
+             ahead: dt.timedelta | None, quietHours: tuple[dt.time, dt.time] | None) -> NextMeal | None:
+    """The next meal after the newest finish (finishedAt + gapMin), and its cooking reminder `ahead` of it unless
+    that's in the quiet hours, comes at or before the finish itself (a gap that short or shorter) or `ahead` is None
+    (switched off in the settings). None without a finish or a meal gap."""
     if finishedAt is None or gapMin is None:
         return None
     at = finishedAt.astimezone(dt.UTC) + dt.timedelta(minutes=gapMin)  # real time, across summer time too
-    remind = at - cookAhead
-    quiet = remind > finishedAt and isQuiet(remind, zone)  # an hour or less between meals has none anyway
+    if ahead is None:
+        return NextMeal(finishedAt, at, None, False)
+    remind = at - ahead
+    quiet = remind > finishedAt and isQuiet(remind, zone, quietHours)  # a short gap has none anyway
     return NextMeal(finishedAt, at, None if quiet or remind <= finishedAt else remind, quiet)
 
 
@@ -57,8 +63,8 @@ def cookingReminder(meal: NextMeal | None, zone: dt.tzinfo | None) -> Reminder |
 
 def nextMealText(meal: NextMeal, zone: dt.tzinfo | None) -> str:
     """Today's line (AM16.3, AM16.5): "Next meal 15:10, cooking reminder 14:10", "Next meal 23:10, no cooking
-    reminder at night" when it would go off from 22:00 up to 07:00, or "Next meal 12:40" alone with an hour or less
-    between meals."""
+    reminder at night" when it would go off in the quiet hours, or "Next meal 12:40" alone with too little between
+    meals or the cooking reminder switched off."""
     text = f"Next meal {clockText(meal.at, zone)}"
     if meal.reminderAt is not None:
         return f"{text}, cooking reminder {clockText(meal.reminderAt, zone)}"

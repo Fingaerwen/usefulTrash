@@ -41,9 +41,19 @@ The newest **Finish time** plus **Between meals**.
 ### Reminders
 
 **Cooking reminder**:
-The notification an hour before the **Next meal**.
+The notification before the **Next meal**, an hour before it with your **Settings file**.
 _Avoid_: meal reminder
 
 **Evening reminder**:
-The 20:00 notification with the food left today.
+The notification with the food left today, at 20:00 with your **Settings file**.
 _Avoid_: meal reminder
+
+### Settings
+
+**Settings file**:
+The app's own values for its reminders and the **Water** that adds itself, kept next to the app's code. Changing it means a new build.
+_Avoid_: config, preferences
+
+**Own settings**:
+A fork's changes to the **Settings file**, kept in a file of their own beside it.
+_Avoid_: overrides, local settings
