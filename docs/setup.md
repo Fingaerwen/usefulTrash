@@ -473,5 +473,5 @@ each app in Apple's iPhone simulator. Nothing is published and nothing secret is
 2. **The screenshots:** the run's page → Artifacts → `iphoneCheck-gym` and `iphoneCheck-diet`, each with the app 5,
    15, 30 and 60 seconds after it started, its own log (what ⋮ → Problems shows) and the iPhone's log of it. They're
    kept for 14 days, and Claude Code fetches them with `gh` and the token from 5b as it is. The apps start signed out
-   on the screen saying the build has no cloud settings, since the check has none. The first seconds show Flet's own
-   white start screen, as on Android.
+   on their sign-in screen, with stand-in cloud settings whose address never exists (IP3.4), so a run can't reach
+   your cloud. The first seconds show Flet's own white start screen, as on Android.

@@ -2,7 +2,8 @@
 # secret anywhere, and runs each in Apple's iPhone simulator with screenshots kept as artifacts. Nothing is published
 # from here: the check only proves the Swift halves of the extensions compile and both apps start.
 #
-# The builds have no publicConfig.json, so the apps start signed out without a cloud, which is all a check needs.
+# The builds get stand-in cloud settings with an address on .invalid, a name that never exists (IP3.4). Each app shows
+# its sign-in screen and reads its saved sign-in from the Keychain, and nothing can reach a real cloud.
 # GitHub's own temporary job token is only allowed to read the repo here.
 name: iphone
 
@@ -14,6 +15,7 @@ on:
       - "apps/**"
       - "shared/**"
       - "extensions/**"
+      - "tools/makePublicConfig.py"
       - "tools/packageGuard.py"
       - "tools/leakScan.py"
       - "tools/checkIphonePackages.py"
@@ -65,6 +67,9 @@ jobs:
           python-version: "3.14"
       - name: Install the tools
         run: python -m pip install --quiet -r requirements.txt
+
+      - name: Stand-in cloud settings
+        run: python tools/makePublicConfig.py "$APP_FOLDER" --stand-in
 
       - name: Package guard before the build
         run: python tools/packageGuard.py before "$APP_FOLDER"
@@ -130,7 +135,7 @@ jobs:
           executable=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleExecutable' "$app/Info.plist")
           xcrun simctl spawn "$device" log show --last 3m --style compact \
             --predicate "process == \"$executable\"" > "$out/system.log" || true
-          # The app's own log, what ⋮ → Problems shows. The check has no cloud, so nothing private is in it.
+          # The app's own log, what ⋮ → Problems shows. The check reaches no cloud, so nothing private is in it.
           data=$(xcrun simctl get_app_container "$device" "$bundle" data)
           find "$data" -name 'appLog*.txt' -size -2M -exec cp {} "$out/" \;
           tail -n 40 "$out"/appLog.txt || true

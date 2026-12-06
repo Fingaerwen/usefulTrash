@@ -7,7 +7,11 @@ SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY and GOOGLE_WEB_CLIENT_ID. Each value must
 format, and anything that looks like a secret is refused. The output file is git-ignored, and values are
 never printed.
 
-Usage (from the repo root): python3 tools/makePublicConfig.py [apps/diet]
+Usage (from the repo root): python3 tools/makePublicConfig.py [apps/diet] [--stand-in]
+
+--stand-in writes stand-ins instead, for the iPhone check (IP3.4): the app reaches its sign-in screen and reads its
+saved sign-in, and its cloud address is on .invalid, a name that never exists, so nothing reaches a real cloud. A
+release never has them, since tools/buildRelease.py always writes the file from .env.
 """
 
 import json
@@ -35,6 +39,13 @@ allowedValues = {
         lambda value: value.endswith(".apps.googleusercontent.com") and " " not in value,
         "<numbers>-<letters>.apps.googleusercontent.com",
     ),
+}
+
+# The same three names, for a check build that must never reach a cloud (IP3.4).
+standIns = {
+    "supabaseUrl": "https://stand-in.invalid",
+    "supabasePublishableKey": "stand-in",
+    "googleWebClientId": "stand-in.apps.googleusercontent.com",
 }
 
 # Formats that must never end up in the app (Supabase secret key, Google client secret, private keys).
@@ -83,8 +94,18 @@ def writePublicConfig(output: Path = outputPath) -> list[str]:
     return []
 
 
+def writeStandIns(output: Path = outputPath) -> None:
+    """Writes the stand-ins (IP3.4) for a check build."""
+    output.write_text(json.dumps(standIns, indent=2, sort_keys=True) + "\n", encoding="utf-8")
+
+
 def main() -> int:
-    output = repoRoot / sys.argv[1] / "src" / "publicConfig.json" if len(sys.argv) > 1 else outputPath
+    folders = [argument for argument in sys.argv[1:] if argument != "--stand-in"]
+    output = repoRoot / folders[0] / "src" / "publicConfig.json" if folders else outputPath
+    if "--stand-in" in sys.argv[1:]:
+        writeStandIns(output)
+        print(f"✅ Wrote {output.relative_to(repoRoot)} with stand-ins on .invalid, for a check build only")
+        return 0
     problems = writePublicConfig(output)
     if problems:
         print("❌ publicConfig.json NOT written:")

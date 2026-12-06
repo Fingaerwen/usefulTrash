@@ -1,14 +1,15 @@
 """Python side of the secureStore extension.
 
 Each method sends a named request to the Dart side (src/flutter/secure_store), which forwards it to the
-Kotlin plugin. Values are encrypted on Android with a key that never leaves Android Keystore (plan T1.1).
+Kotlin plugin, or the Swift one on an iPhone. Values are encrypted on Android with a key that never leaves
+Android Keystore (plan T1.1), and kept in the iPhone's Keychain, this phone only (IP1).
 This module never prints, logs or caches values."""
 
 import flet as ft
 
 __all__ = ["SecureStore"]
 
-callTimeoutSec = 30  # every Android path replies. This only guards against a reply that never arrives
+callTimeoutSec = 30  # every path on both phones replies. This only guards against a reply that never arrives
 
 
 @ft.control("SecureStore")

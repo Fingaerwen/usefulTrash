@@ -1,16 +1,17 @@
-# secureStore: our own Flet extension for small secrets on Android (plan T1.1: the sign-in session).
-# Python side (src/secureStore) talks to a Dart/Kotlin plugin (src/flutter/secure_store) that encrypts
-# with a key kept inside Android Keystore (the phone's security chip). No third-party code.
+# secureStore: our own Flet extension for small secrets on the phone (plan T1.1: the sign-in session).
+# Python side (src/secureStore) talks to a Dart plugin (src/flutter/secure_store) with a Kotlin half that
+# encrypts with a key kept inside Android Keystore (the phone's security chip) and a Swift half that keeps
+# them in the iPhone's Keychain, this phone only (IP1). No third-party code.
 [project]
 name = "usefulTrashSecureStore"  # unique prefix: PyPI already has a "securestore" (CS1.1)
 version = "0.1.0"
-description = "Encrypted storage with a phone-locked key for usefulTrash (Android)"
+description = "Encrypted storage with a phone-locked key for usefulTrash (Android and iPhone)"
 requires-python = "==3.14.*"
 dependencies = ["flet==1.0.3"]
 
 [tool.setuptools.package-data]
-# Ship the Flutter/Android plugin files inside the Python package so `flet build` finds them.
-"flutter.secure_store" = ["pubspec.yaml", "lib/**", "android/**"]
+# Ship the Flutter, Android and iPhone plugin files inside the Python package so `flet build` finds them.
+"flutter.secure_store" = ["pubspec.yaml", "lib/**", "android/**", "ios/**"]
 
 [build-system]
 requires = ["setuptools"]

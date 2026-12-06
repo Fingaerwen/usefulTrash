@@ -42,3 +42,17 @@ def testTheOutputFileIsIgnoredByGit():
     for app in ("gym", "diet"):  # Talon's and Ambrosia's
         result = subprocess.run(["git", "check-ignore", "-q", f"apps/{app}/src/publicConfig.json"], cwd=repoRoot)
         assert result.returncode == 0, app
+
+
+def testTheCheckBuildsStandInsHaveTheSameNamesAndReachNoCloud():
+    names = {configName for configName, _, _ in makePublicConfig.allowedValues.values()}
+    assert set(makePublicConfig.standIns) == names
+    assert all(makePublicConfig.standIns.values())  # the apps see cloud settings and show their sign-in screen
+    assert makePublicConfig.standIns["supabaseUrl"].endswith(".invalid")  # a name that never exists (RFC 2606)
+
+
+def testStandInsAreWrittenTheWayTheAppsReadThem(tmp_path):
+    output = tmp_path / "publicConfig.json"
+    makePublicConfig.writeStandIns(output)
+    import json
+    assert json.loads(output.read_text(encoding="utf-8")) == makePublicConfig.standIns

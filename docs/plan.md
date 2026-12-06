@@ -27,7 +27,7 @@ This is a personal suite of Python apps in one public repo (`claudProjects/usefu
 - **Key rule (absolute):** secrets are **never written into any text** (chat, docs, code, commits, logs) and **never uploaded to any server or cloud**, GitHub Secrets included. Only key *names* are ever mentioned (K4c).
   - **Secrets (local only):** the Supabase secret/admin key, database passwords, Google Drive passes, the APK signing key, `.env`, and the token `gh` keeps in the PC's keyring for the GitHub releases (RL6.1).
   - **Allowed public identifiers (K2a):** the Supabase address, the Supabase *publishable* key and the Google sign-in client ID. They ship inside the app and website. They're public by design and unlock nothing on their own.
-  - Sign-in tokens go to Google/Supabase as part of logging in and are stored only on your device (K3a). **On the phone they're encrypted with a key locked inside the phone's security chip (Android Keystore, T1.1)**: only the encrypted copy is saved, in a folder Android leaves out of backups and transfers, so a copied file is useless anywhere else. If the key is ever lost, you sign in again.
+  - Sign-in tokens go to Google/Supabase as part of logging in and are stored only on your device (K3a). **On the phone they're encrypted with a key locked inside the phone's security chip (Android Keystore, T1.1)**: only the encrypted copy is saved, in a folder Android leaves out of backups and transfers, so a copied file is useless anywhere else. If the key is ever lost, you sign in again. **On an iPhone they're kept in the Keychain (IP2.4)**, readable after the phone's first unlock and only on that phone, so iCloud Keychain and a backup restored onto another phone never get them.
   - GitHub's own temporary job token (created by GitHub, never seen or stored) is allowed for the keep-alive (3.3a / F15.1).
 - **Leak protection:** a pre-commit secret scan blocks commits containing keys (K4a). GitHub push protection (K4b). `.env` and the signing key are in `.gitignore`.
 - **Package guard (CS1.1):** our own packages are found through one local-path line each in the build settings. If a line were missing or mistyped, the build would download a stranger's package of the same name instead (PyPI already has a `securestore` and a `shared`). So the build script refuses to build if one of our packages lacks its local path, checks afterwards that every one was installed from our folders, and our package names get a unique prefix. The Phase 0 builds were checked: all three extensions came from our folders. Built: `tools/packageGuard.py`. Our packages are now `usefulTrashShared`, `usefulTrashSecureStore`, `usefulTrashNativeGoogleSignIn` and `usefulTrashWeighInNotify` (BLD1).
@@ -92,8 +92,10 @@ This is a personal suite of Python apps in one public repo (`claudProjects/usefu
 - **The iPhone check (IP3.1):** `.github/workflows/iphone.yml` runs the tests on Linux, then builds both apps for the
   iPhone and the simulator on GitHub's Mac, runs the package guard, the listed packages (the `iphone` lines of
   `tools/bundledPackages.txt`, IP3.3) and the leak scan on the apps that go onto a phone, and starts each app in the
-  simulator with screenshots kept for 14 days. On your repo it never publishes. It uses GitHub's own actions only,
-  each pinned to one commit, with read-only access, and no token stays after the checkout.
+  simulator with screenshots kept for 14 days. The check's builds get stand-in cloud settings whose address never
+  exists (IP3.4), so each app reaches its sign-in screen and reads the Keychain without any cloud. On your repo it
+  never publishes. It uses GitHub's own actions only, each pinned to one commit, with read-only access, and no token
+  stays after the checkout.
 - **Notifications (IP2.1):** Apple keeps every waiting notification itself, so nothing is set again after a restart.
   The daily and weekly reminders and the workout shake's days repeat by themselves. While a plan that starts later is
   still to come, the shake reminders are set one by one for the next four weeks, and every start sets them again.
@@ -104,6 +106,9 @@ This is a personal suite of Python apps in one public repo (`claudProjects/usefu
   carries Apple Health's permission text, and without it Talon is told Apple Health isn't there. Apple never says
   whether reading was allowed, only whether it was asked. On an iPhone without it, the steps card has no line under
   the steps (IP1.8).
+- **The saved sign-in (IP2.4):** kept in the iPhone's Keychain, readable after the phone's first unlock and only on
+  that phone. iOS keeps Keychain items when an app is deleted, so the first start after an install deletes what an
+  earlier install left, and a reinstalled app starts signed out, as on Android.
 - **Sign-in keeps the nonce check on (IP1.6),** through Google's iOS sign-in. Your addresses stay in the code, and the
   friend's guide lists the lines to change, with the tests that pin them (IP1.9).
 
@@ -603,6 +608,11 @@ Newest at the bottom. Every decision made after the plan was approved gets a lin
 - **2026-12-06 · IP1.7:** (your pick) Apple Health is built but switched off (`appleHealth` false in Talon's settings file), since it needs a paid Apple account.
 - **2026-12-06 · IP1.8:** (your pick) on an iPhone without Apple Health the steps card has no extra line, only the steps and the pencil.
 - **2026-12-06 · IP1.9:** (your pick) your addresses stay in the code and the friend's guide lists the lines to change (rejected: working them out from the repo's name).
+- **2026-12-06 · IP2.1:** on the iPhone, Apple keeps every waiting notification, so nothing is set again after a restart. The daily and weekly reminders and the workout shake's days repeat by themselves, and while a plan that starts later is still to come the shake reminders are set one by one for the next four weeks.
+- **2026-12-06 · IP2.2:** the iPhone's scanner is Apple's own camera reader, and a UPC-A it reads as 13 digits with a 0 in front is turned into ZXing's 12, so a pack has the same barcode on both phones.
+- **2026-12-06 · IP2.3:** Apple Health is read the way Health Connect is, steps and total calories as active plus resting. Only a build with it switched on carries its permission text, and without that text Talon is told it isn't there.
+- **2026-12-06 · IP2.4:** the iPhone keeps the saved sign-in in its Keychain, readable after the phone's first unlock and only on that phone. iOS keeps Keychain items when an app is deleted, so the first start after an install deletes what an earlier install left, and a reinstalled app starts signed out, as on Android.
 - **2026-12-06 · IP3.1:** the iPhone check uses GitHub's own actions, each pinned to one commit, for the checkout, Python 3.14 and keeping the screenshots. The daily ping still has none. The rule's test checks each workflow on its own.
 - **2026-12-06 · IP3.2:** a plan file deeper than 64 blocks is refused before it's read, because GitHub's first test run on Python 3.14 (the phone's) found it reading a file that 3.15 refuses.
 - **2026-12-06 · IP3.3:** the iPhone check's leak scan covers the apps that go onto a phone, not the archive's debug symbols, which are never published and where Flutter's own held a run of letters shaped like a GitHub token. The iPhone builds' Python packages get their own `iphone` lines in `tools/bundledPackages.txt`, and the release script still reads only the `apk` and `web` ones.
+- **2026-12-06 · IP3.4:** the iPhone check builds with stand-in cloud settings whose address is on .invalid, a name that never exists, so each app reaches its sign-in screen and reads its saved sign-in from the Keychain, and a run can't reach your cloud. `tools/makePublicConfig.py --stand-in` writes them, and a release never has them, since the release script always writes the file from `.env`.
