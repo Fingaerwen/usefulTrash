@@ -9,8 +9,8 @@ requires-python = "==3.14.*"
 dependencies = ["flet==1.0.3"]
 
 [tool.setuptools.package-data]
-# Ship the Flutter/Android plugin files inside the Python package so `flet build` finds them.
-"flutter.barcode_scan" = ["pubspec.yaml", "lib/**", "android/**"]
+# Ship the Flutter, Android and iPhone plugin files inside the Python package so `flet build` finds them.
+"flutter.barcode_scan" = ["pubspec.yaml", "lib/**", "android/**", "ios/**"]
 
 [build-system]
 requires = ["setuptools"]
