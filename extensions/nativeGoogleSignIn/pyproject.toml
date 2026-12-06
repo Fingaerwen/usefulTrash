@@ -1,16 +1,17 @@
-# nativeGoogleSignIn: our own Flet extension for native Google sign-in on Android (Phase 0 check 2, plan AU1c).
-# Python side (src/nativeGoogleSignIn) talks to a Dart/Kotlin plugin (src/flutter/native_google_sign_in)
-# that uses Android's Credential Manager with Google's official sign-in library. No client secret anywhere.
+# nativeGoogleSignIn: our own Flet extension for native Google sign-in on the phone (Phase 0 check 2, plan AU1c).
+# Python side (src/nativeGoogleSignIn) talks to a Dart plugin (src/flutter/native_google_sign_in) with a Kotlin
+# half that uses Android's Credential Manager with Google's official sign-in library, and a Swift half that uses
+# Google's own iOS sign-in (IP1). No client secret anywhere.
 [project]
 name = "usefulTrashNativeGoogleSignIn"  # unique prefix (CS1.1)
 version = "0.1.0"
-description = "Native Google sign-in for usefulTrash (Android)"
+description = "Native Google sign-in for usefulTrash (Android and iPhone)"
 requires-python = "==3.14.*"
 dependencies = ["flet==1.0.3"]
 
 [tool.setuptools.package-data]
-# Ship the Flutter/Android plugin files inside the Python package so `flet build` finds them.
-"flutter.native_google_sign_in" = ["pubspec.yaml", "lib/**", "android/**"]
+# Ship the Flutter, Android and iPhone plugin files inside the Python package so `flet build` finds them.
+"flutter.native_google_sign_in" = ["pubspec.yaml", "lib/**", "android/**", "ios/**"]
 
 [build-system]
 requires = ["setuptools"]

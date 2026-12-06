@@ -14,7 +14,8 @@ import zipfile
 from pathlib import Path
 
 repoRoot = Path(__file__).resolve().parents[1]
-publicNames = {"SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "GOOGLE_WEB_CLIENT_ID"}  # allowed inside (K2a)
+publicNames = {"SUPABASE_URL", "SUPABASE_PUBLISHABLE_KEY", "GOOGLE_WEB_CLIENT_ID",  # allowed inside (K2a)
+               "GOOGLE_IOS_CLIENT_ID_TALON", "GOOGLE_IOS_CLIENT_ID_AMBROSIA"}  # and in the iPhone apps (IP2.5)
 secretFormats = {
     "Supabase secret key": re.compile(rb"sb_secret_[A-Za-z0-9_-]{8,}"),
     "Google client secret": re.compile(rb"GOCSPX-[A-Za-z0-9_-]{8,}"),
@@ -25,7 +26,7 @@ maxDepth = 4  # zips inside zips, this deep
 
 
 def envSecrets(envPath: Path) -> dict[str, bytes]:
-    """Every .env value that must never be in a build: all of them except the three public ones."""
+    """Every .env value that must never be in a build: all of them except the public ones."""
     found = {}
     if envPath.exists():
         for line in envPath.read_text(encoding="utf-8").splitlines():

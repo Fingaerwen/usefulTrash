@@ -2,16 +2,16 @@ import 'package:flet/flet.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 
-// Browser half (Google Identity Services). On Android the stub is compiled instead.
+// Browser half (Google Identity Services). On the phones the stub is compiled instead.
 import 'google_web_sign_in_stub.dart' if (dart.library.js_interop) 'google_web_sign_in.dart';
 
-/// Receives method calls from Python. On Android they go unchanged to the Kotlin plugin.
+/// Receives method calls from Python. On the phone they go unchanged to the Kotlin plugin (the Swift one on an iPhone).
 /// In the browser (PC view) they're answered by Google's website sign-in.
 /// Nothing is logged here: the answer to "getIdToken" carries the Google ID token.
 class NativeGoogleSignInService extends FletService {
   NativeGoogleSignInService({required super.control});
 
-  // Channel name must match NativeGoogleSignInPlugin.kt.
+  // Channel name must match NativeGoogleSignInPlugin.kt and NativeGoogleSignInPlugin.swift.
   static const _channel = MethodChannel('io.github.fingaerwen/nativeGoogleSignIn');
 
   @override
@@ -20,7 +20,7 @@ class NativeGoogleSignInService extends FletService {
     control.addInvokeMethodListener(_invokeMethod);
   }
 
-  /// Passes the call (name + arguments) to Android, or to Google's website sign-in in the browser,
+  /// Passes the call (name + arguments) to the phone, or to Google's website sign-in in the browser,
   /// and returns the answer to Python.
   Future<dynamic> _invokeMethod(String name, dynamic args) async {
     if (kIsWeb) {

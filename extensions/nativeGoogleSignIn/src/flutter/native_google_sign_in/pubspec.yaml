@@ -1,6 +1,6 @@
 # Dart/Flutter side of the nativeGoogleSignIn extension. Dart package names must be lower_snake_case.
 name: native_google_sign_in
-description: usefulTrash native Google sign-in (Flet extension + Android plugin)
+description: usefulTrash native Google sign-in (Flet extension + Android and iPhone plugins)
 version: 0.1.0
 publish_to: none
 
@@ -14,10 +14,12 @@ dependencies:
   flet: 1.0.3  # same version the app uses
   web: ^1.1.0  # official Dart package for browser APIs (only used by the website sign-in)
 
-# Declares the Kotlin code in android/ as a Flutter plugin, so Android loads it.
+# Declares the Kotlin code in android/ and the Swift code in ios/ as a Flutter plugin, so each phone loads its own.
 flutter:
   plugin:
     platforms:
       android:
         package: io.github.fingaerwen.nativegooglesignin
+        pluginClass: NativeGoogleSignInPlugin
+      ios:
         pluginClass: NativeGoogleSignInPlugin

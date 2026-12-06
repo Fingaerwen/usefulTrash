@@ -16,6 +16,7 @@ on:
       - "shared/**"
       - "extensions/**"
       - "tools/makePublicConfig.py"
+      - "tools/iphoneBuildOptions.py"
       - "tools/packageGuard.py"
       - "tools/leakScan.py"
       - "tools/checkIphonePackages.py"
@@ -69,7 +70,9 @@ jobs:
         run: python -m pip install --quiet -r requirements.txt
 
       - name: Stand-in cloud settings
-        run: python tools/makePublicConfig.py "$APP_FOLDER" --stand-in
+        run: |
+          python tools/makePublicConfig.py "$APP_FOLDER" --stand-in
+          python tools/iphoneBuildOptions.py "$APP_FOLDER" --stand-in > "$RUNNER_TEMP/iphoneOptions.txt"
 
       - name: Package guard before the build
         run: python tools/packageGuard.py before "$APP_FOLDER"
@@ -88,19 +91,31 @@ jobs:
         working-directory: ${{ env.APP_FOLDER }}
         env:
           VERSION: ${{ steps.version.outputs.number }}
-        run: flet build ipa --yes --verbose --build-version "$VERSION"
+        run: |
+          options=()  # the Info.plist values, one word per line (tools/iphoneBuildOptions.py)
+          while IFS= read -r word; do options+=("$word"); done < "$RUNNER_TEMP/iphoneOptions.txt"
+          flet build ipa --yes --verbose --build-version "$VERSION" "${options[@]}"
 
       - name: Build for the simulator
         working-directory: ${{ env.APP_FOLDER }}
         env:
           VERSION: ${{ steps.version.outputs.number }}
-        run: flet build ios-simulator --yes --verbose --build-version "$VERSION"
+        run: |
+          options=()
+          while IFS= read -r word; do options+=("$word"); done < "$RUNNER_TEMP/iphoneOptions.txt"
+          flet build ios-simulator --yes --verbose --build-version "$VERSION" "${options[@]}"
 
       - name: Package guard after the build
         run: |
           echo "Python packages in the build:"
           find "$APP_FOLDER/build/site-packages" -maxdepth 2 -name '*.dist-info' | sort
           python tools/packageGuard.py after "$APP_FOLDER"
+
+      - name: The pods in the build
+        run: |
+          # Google's sign-in and what it brings along, as CocoaPods resolved them (it's read-only since 2 Dec 2026).
+          lock=$(find "$APP_FOLDER/build" -name Podfile.lock -path '*/ios/*' | head -n 1)
+          if [ -n "$lock" ]; then sed -n '/^PODS:/,/^$/p' "$lock"; else echo "No Podfile.lock in the build"; fi
 
       - name: The listed packages
         run: python tools/checkIphonePackages.py "$APP_FOLDER"
@@ -116,6 +131,8 @@ jobs:
           mkdir -p "$out"
           app=$(find "$APP_FOLDER/build/ios-simulator" -maxdepth 1 -name '*.app' | head -n 1)
           bundle=$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIdentifier' "$app/Info.plist")
+          # Google's sign-in stops the app without these two, so the check fails here instead (IP2.5).
+          /usr/libexec/PlistBuddy -c 'Print :GIDClientID' -c 'Print :CFBundleURLTypes:0:CFBundleURLSchemes:0' "$app/Info.plist"
           device=$(xcrun simctl list devices available --json | python -c '
           import json, sys
           runtimes = json.load(sys.stdin)["devices"]
