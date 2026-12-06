@@ -104,7 +104,7 @@ jobs:
       - name: The iPhone's version number
         id: version
         run: |
-          # iOS takes numbers only, so 0.7-alpha is 0.7 on the iPhone (Problems still says 0.7-alpha).
+          # iOS takes numbers only, so 0.7-alpha is 0.7.0 on the iPhone (Problems still says 0.7-alpha).
           python - "$APP_FOLDER/pyproject.toml" >> "$GITHUB_OUTPUT" <<'EOF'
           import sys, tomllib
           version = tomllib.load(open(sys.argv[1], "rb"))["project"]["version"]
