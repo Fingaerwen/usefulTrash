@@ -52,6 +52,7 @@ jobs:
         app: [gym, diet]
     env:
       FLET_CLI_NO_RICH_OUTPUT: "1"  # plain lines in the log, no spinners
+      APP: ${{ matrix.app }}
       APP_FOLDER: apps/${{ matrix.app }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -78,11 +79,15 @@ jobs:
 
       - name: Build for the iPhone (unsigned)
         working-directory: ${{ env.APP_FOLDER }}
-        run: flet build ipa --yes --verbose --build-version "${{ steps.version.outputs.number }}"
+        env:
+          VERSION: ${{ steps.version.outputs.number }}
+        run: flet build ipa --yes --verbose --build-version "$VERSION"
 
       - name: Build for the simulator
         working-directory: ${{ env.APP_FOLDER }}
-        run: flet build ios-simulator --yes --verbose --build-version "${{ steps.version.outputs.number }}"
+        env:
+          VERSION: ${{ steps.version.outputs.number }}
+        run: flet build ios-simulator --yes --verbose --build-version "$VERSION"
 
       - name: Package guard after the build
         run: |
@@ -113,7 +118,7 @@ jobs:
           for at in 5 15 30 60; do
             wait=$(( started + at - $(date +%s) ))
             if [ "$wait" -gt 0 ]; then sleep "$wait"; fi
-            xcrun simctl io "$device" screenshot "$out/${{ matrix.app }}After${at}s.png"
+            xcrun simctl io "$device" screenshot "$out/${APP}After${at}s.png"
           done
           xcrun simctl spawn "$device" log show --last 3m --style compact \
             --predicate 'process == "Runner"' > "$out/system.log" || true

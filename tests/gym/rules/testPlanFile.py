@@ -623,3 +623,10 @@ def testCardioHasNoLoadSettings():
     assert errorsOf(data) == (
         'Monday "Push", exercise 3 "Incline Walk": "compound" doesn\'t belong to a cardio exercise. It has only '
         '"minutes", "notes", "setup", "howTo" and "form".',)
+
+
+def testNestingIsCountedOutsideStringsOnly():
+    from usefulShared.training.planFile import _nesting
+
+    assert _nesting('{"a": [[1], {"b": "[[[[{{{{"}], "c": "\\"]]"}') == 3
+    assert readPlanFile("[" * 65 + "]" * 65).errors == ("The file is nested too deeply to be a plan file.",)

@@ -23,6 +23,9 @@ from typing import Any
 from usefulShared.training.schedule import ScheduleDay, weekdayNames
 
 maxFileBytes = 1_000_000  # a plan is a few KB. A file this big isn't one
+maxNesting = 64  # a plan's blocks go about 5 deep. A file deeper than this isn't one
+_jsonString = re.compile(r'"(?:[^"\\]|\\.)*"')  # a JSON string, with its escapes
+_bracket = re.compile(r"[\[\]{}]")
 idPattern = re.compile(r"[a-z][A-Za-z0-9]{0,99}")  # camelCase (11.4c), at most 100 characters
 equipmentKinds = ("barbell", "dumbbell", "bodyweight", "machine")
 plateLoaded = ("barbell", "machine")  # what platesPerSide and barKg are for (WD1.3)
@@ -179,6 +182,8 @@ def readPlanFile(content: bytes | str) -> PlanCheck:
             repeatedFields.extend(key for key, count in Counter(key for key, _ in pairs).items() if count > 1)
         return block
 
+    if _nesting(content) > maxNesting:
+        return _refused("The file is nested too deeply to be a plan file.")
     try:
         data = json.loads(content, object_pairs_hook=oneOfEach, parse_constant=_refuseConstant)
     except _SpecialNumber as problem:
@@ -194,6 +199,16 @@ def readPlanFile(content: bytes | str) -> PlanCheck:
     repeats = tuple(f'The plan file has "{key}" twice in one block. Each field may appear only once.'
                     for key in dict.fromkeys(repeatedFields))
     return PlanCheck(None, data, repeats + result.errors, result.warnings)
+
+
+def _nesting(text: str) -> int:
+    """How deep the [ and { blocks go, outside strings. Checked before reading, because Python 3.14 (the phone's)
+    reads far deeper than 3.15 before giving up, so the answer would differ between them."""
+    deepest = depth = 0
+    for char in _bracket.findall(_jsonString.sub("", text)):
+        depth += 1 if char in "[{" else -1
+        deepest = max(deepest, depth)
+    return deepest
 
 
 def checkPlan(data: Any, strict: bool = True) -> PlanCheck:
