@@ -52,8 +52,9 @@ class PhoneApp(AppBase):
     def __init__(self, config: dict[str, str], folder: str, services: PhoneServices, log: AppLog,
                  clock: Callable[[], dt.datetime] = lambda: dt.datetime.now(dt.UTC),
                  localToday: Callable[[], dt.date] = dt.date.today, cloud: Any = None, drive: Any = None,
-                 settings: Any = None):
+                 settings: Any = None, iphone: bool = False):
         super().__init__(config, services, log, clock, localToday, settings)
+        self.iphone = iphone  # Apple Health instead of Health Connect, switched on in the settings file (IP2)
         self.folder = folder
         self.injectedCloud = cloud  # None: the real Supabase project. Tests pass a stand-in
         self.drive = drive or DriveApi()  # Google Drive, for the automatic backup (F14.1). Tests pass a stand-in

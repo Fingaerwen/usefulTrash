@@ -20,3 +20,5 @@ flutter:
       android:
         package: io.github.fingaerwen.healthconnect
         pluginClass: HealthConnectPlugin
+      ios:
+        pluginClass: HealthConnectPlugin  # ios/Classes/HealthConnectPlugin.swift, Apple Health (IP1)

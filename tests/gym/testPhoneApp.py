@@ -1449,3 +1449,14 @@ def testWithoutHealthConnectTheStepsCardSaysWhy(phone, cloud):
     healthRead(phone)
     assert "Health Connect needs an update before Talon can read your steps." in phone.texts()
     assert "Enter steps" in tooltips(phone.screen())  # typed until then
+
+
+def testAnIPhoneWithoutAppleHealthSaysNothingUnderTheSteps(phone, cloud):
+    health = phone.services.health
+    health.state = "unavailable"
+    signedIn(phone)
+    healthRead(phone)
+    assert "Health Connect isn't on this phone, so steps are typed here." in phone.texts()
+    phone.app.iphone = True
+    assert phone.app.model.health == "unavailable"
+    assert not any("Health Connect" in text for text in phone.texts())

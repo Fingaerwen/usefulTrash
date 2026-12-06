@@ -24,6 +24,7 @@ class AppBase:
     """The shared part of both controllers."""
 
     mode = "phone"  # or "pc": which main screen and ⋮ menu the screens show
+    iphone = False  # the phone is an iPhone (IP2): set once by main.py
     menuItems: tuple[str, ...] = ("problems", "history", "deload", "importPlan", "signOut")
     stepsDaysBack: int | None = 7  # Week's calendar: how far back steps can be entered (SC4.1). None = any day
 

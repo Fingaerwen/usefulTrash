@@ -1,6 +1,6 @@
 """Talon (called Gym Tracker until 0.4-alpha): starts the app and picks phone or PC mode once (plan 3b, CS1.1).
 
-Phone (the APK): the phone's database, sync, phone sign-in. PC view (the website): the cloud store and
+Phone (the APK, or the iPhone app): the phone's database, sync, phone sign-in. PC view (the website): the cloud store and
 the browser's Google sign-in. Nothing else in the app asks "am I a website?".
 """
 
@@ -62,7 +62,8 @@ def main(page: ft.Page):
 
         folder = os.getenv("FLET_APP_STORAGE_DATA") or os.getcwd()  # the app's private storage
         log = AppLog(folder)
-        app = PhoneApp(config, folder, _PhoneServices(), log)
+        iphone = page.platform == ft.PagePlatform.IOS  # asked once, like phone or PC (IP2)
+        app = PhoneApp(config, folder, _PhoneServices(), log, iphone=iphone)
 
     def onError(e):
         """An unexpected error in a screen: written down before anything else (12d)."""

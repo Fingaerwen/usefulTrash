@@ -1,6 +1,6 @@
 # Dart/Flutter side of the barcodeScan extension. Dart package names must be lower_snake_case.
 name: barcode_scan
-description: usefulTrash barcode scanning (Flet extension + Android plugin)
+description: usefulTrash barcode scanning (Flet extension + Android and iPhone plugin)
 version: 0.1.0
 publish_to: none
 
@@ -20,3 +20,5 @@ flutter:
       android:
         package: io.github.fingaerwen.barcodescan
         pluginClass: BarcodeScanPlugin
+      ios:
+        pluginClass: BarcodeScanPlugin  # ios/Classes/BarcodeScanPlugin.swift (IP1)

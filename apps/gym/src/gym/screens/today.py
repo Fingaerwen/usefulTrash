@@ -513,8 +513,8 @@ def StepsLine(app, known, date=None, health: str = ""):
         if health == "notAllowed":
             under.append(ft.Row([softButton("Read from Health Connect", connect, icon=ft.Icons.FAVORITE_BORDER,
                                             tooltip="Let Talon read your steps and calories")]))
-        elif health in healthWords and not fromHealth:
-            under.append(faint(healthWords[health], size=12))
+        elif health in healthWords and not fromHealth and not (app.iphone and health == "unavailable"):
+            under.append(faint(healthWords[health], size=12))  # an iPhone without Apple Health: nothing to say (IP2)
         return card(ft.Row([
             ft.Icon(ft.Icons.DIRECTIONS_WALK, size=24, color=ft.Colors.ON_SURFACE_VARIANT),
             ft.Column([label(words), big(shown, 20), *under], spacing=2, expand=True),

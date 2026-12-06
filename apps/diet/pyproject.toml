@@ -34,6 +34,12 @@ build_number = 400  # Android's versionCode: the middle number times 100 plus th
 bundle_id = "io.github.fingaerwen.ambrosia"  # its own package, apart from the Phase 0 spike's (plan 6)
 target_arch = ["arm64-v8a"]  # your phone's CPU type only: one small APK (RL3)
 
+[tool.flet.ios]
+bundle_id = "io.github.fingaerwen.ambrosia"  # the same as on Android (IP2). SideStore may add a team's ID to it
+
+[tool.flet.ios.info]  # added to the iPhone app's Info.plist (IP2)
+NSCameraUsageDescription = "Ambrosia scans the barcodes on food packs with the camera. Nothing it sees leaves the phone."
+
 [tool.flet.web]
 base_url = "/usefulTrash/ambrosia/"  # the PC view lives next to Talon's, under the start page (4c)
 cdn = false  # Python and Flutter come from our own site, never from other sites' servers (plan 1)
