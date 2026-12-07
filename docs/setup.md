@@ -481,11 +481,15 @@ this repo, and the fork's steps are in its own guide.
    with stand-in addresses: the bundle ID, the version and build number, the size and the permission texts.
 
 ## 13. Talon 0.8-alpha and Ambrosia 0.5-alpha, in order, and their check on your phone
-**Coming out on 2026-12-07, at max effort.** No cloud upgrade, both apps stay at schema 6, so nothing to paste in
-Supabase and no need to sync or back up first (plan 14c). Your pick on the day: a full step for both, since every
-screen looks different and the settings files change where both apps get their reminders and water. Talon's
-versionCode is 800 and Ambrosia's 500, above 0.7-alpha's 700 and 0.4-alpha's 400. What's new in both
-(`docs/plan.md` IP2.6, LK1.8, LK1.9, SE1):
+**Released on 2026-12-07, at max effort.** No cloud upgrade, both apps stay at schema 6, so nothing to paste in
+Supabase and no need to sync or back up first (plan 14c). The trial build stopped once, on idna 3.21 in the APK,
+which was looked at and listed (SR1.8). The release script then did the rest: both apps tagged at `9507cc4`, the
+site with both new PC views (gh-pages `7b58042`, the one before is `14802d7`) and the GitHub releases Talon
+0.8-alpha and Ambrosia 0.5-alpha, whose APKs GitHub lists with the same checksums as the builds checked here. The
+live site serves exactly the built PC views, and both start there. The phone check below is still to do. Your pick
+on the day: a full step for both, since every screen looks different and the settings files change where both apps
+get their reminders and water. Talon's versionCode is 800 and Ambrosia's 500, above 0.7-alpha's 700 and 0.4-alpha's
+400. What's new in both (`docs/plan.md` IP2.6, LK1.8, LK1.9, SE1):
 - **Every edge:** the backdrop reaches every edge of the screen, up under the status bar and down to the bottom
   edge, and the tab bar goes down to the bottom edge too. The content stays where it was, apart from Ambrosia's
   screens, which start a bit higher now that the room at the top for the katana is gone.

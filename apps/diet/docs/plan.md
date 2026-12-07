@@ -1,9 +1,10 @@
 # Ambrosia: Diet App Plan
 
-## Where things stand (2026-12-02)
-- **Released:** Ambrosia 0.4-alpha on 2 Dec 2026, together with Talon 0.7-alpha: copy a meal, protein on each meal card, the evening reminder of what's left, cut mode for the weekly check, the Workout meal before breakfast, Finish meal with the next meal and the cooking reminder, and Millilitres with Drinks adding their ml to the day's water from 3 Dec on (AM14 to AM17). The cloud is at upgrade 006. Your Claude project needs the new brief (`apps/diet/plans/targetsFormat.md`) before it writes a cut's file, and the next meal needs a targets file with Between meals (`mealGapMin`).
+## Where things stand (2026-12-07)
+- **Released:** Ambrosia 0.5-alpha on 7 Dec 2026, together with Talon 0.8-alpha (`docs/setup.md` 13): the new look (`docs/plan.md` IP2.6, LK1.8, LK1.9) and the settings file for the water and the reminders, with your values (SE1). No cloud upgrade.
+- **Before it:** Ambrosia 0.4-alpha on 2 Dec 2026, together with Talon 0.7-alpha: copy a meal, protein on each meal card, the evening reminder of what's left, cut mode for the weekly check, the Workout meal before breakfast, Finish meal with the next meal and the cooking reminder, and Millilitres with Drinks adding their ml to the day's water from 3 Dec on (AM14 to AM17). The cloud is at upgrade 006. Your Claude project needs the new brief (`apps/diet/plans/targetsFormat.md`) before it writes a cut's file, and the next meal needs a targets file with Between meals (`mealGapMin`).
 - **Coming up:** the first real big-miss check on Sunday 6 Dec 2026, block 3 (23 Nov to 6 Dec) against block 1. With a minimum of 2 weigh-ins it needs both Fridays, 27 Nov and 4 Dec, or the block is thin and that check is skipped. Targets in the PC view shows both blocks before then.
-- **Waiting on you:** updating Ambrosia in Obtainium and its check on your phone (`docs/setup.md` 11, Drinks from 3 Dec), your scans and the PC view's half of the earlier phone check (`docs/setup.md` 10), the price-label barcodes (AM11.2) and Back up now in Brave (`docs/plan.md` BK1.2).
+- **Waiting on you:** updating Ambrosia in Obtainium and its check on your phone (`docs/setup.md` 13, and 11 with Drinks from 3 Dec if it isn't done yet), your scans and the PC view's half of the earlier phone check (`docs/setup.md` 10), the price-label barcodes (AM11.2) and Back up now in Brave (`docs/plan.md` BK1.2).
 
 ## Status history
 
