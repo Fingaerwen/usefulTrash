@@ -6,7 +6,7 @@ import datetime as dt
 import flet as ft
 
 from ambrosia.model import appName
-from ambrosia.screens.look import appMark, card, gap, haloed, header, iconButton, mainButton, quiet, screen, title
+from ambrosia.screens.look import card, gap, haloed, header, iconButton, mainButton, quiet, screen, title
 
 weekdays = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -91,10 +91,10 @@ def backButton(app) -> ft.IconButton:
 
 
 def centred(parts: list[ft.Control]) -> ft.Column:
-    """A start screen's few parts (signing in, the first download), in the middle across and a fifth of the way down
-    (AM12.6)."""
-    return ft.Column([ft.Container(expand=1), *parts, ft.Container(expand=4)], spacing=16,
-                     horizontal_alignment=ft.CrossAxisAlignment.CENTER, expand=True)
+    """A start screen's few parts (starting, signing in, the first download), in the middle across and at the bottom,
+    so the backdrop above them shows whole (LK1.9)."""
+    return ft.Column([ft.Container(expand=True), *parts], spacing=16, horizontal_alignment=ft.CrossAxisAlignment.CENTER,
+                     expand=True)
 
 
 def problemsButton(app) -> ft.TextButton:
@@ -104,12 +104,12 @@ def problemsButton(app) -> ft.TextButton:
 
 @ft.component
 def StartingScreen(app, model):
-    return centred([appMark(), title(appName), ft.ProgressRing(width=24, height=24, stroke_width=2.5)])
+    return centred([title(appName), ft.ProgressRing(width=24, height=24, stroke_width=2.5)])
 
 
 @ft.component
 def FailedScreen(app, model):
-    return centred([appMark(), title(appName),
+    return centred([title(appName),
                     ft.Text(model.failure, text_align=ft.TextAlign.CENTER, style=haloed()),
                     problemsButton(app)])
 
@@ -121,7 +121,7 @@ def SignInScreen(app, model):
         await app.signIn()
 
     return centred([
-        appMark(88), title(appName),
+        title(appName),
         quiet("What you eat, against your targets.", size=15, style=haloed()),
         ft.Container(height=8),
         Notice(app, model),
@@ -140,7 +140,6 @@ def DownloadingScreen(app, model):
 
     rows = f"{model.downloaded:,} rows" if model.downloaded else ""
     return centred([
-        appMark(),
         title(model.busy or "First download"),
         ft.Row([ft.ProgressRing(width=20, height=20, stroke_width=2.5), ft.Text(rows, style=haloed())], tight=True)
         if model.busy else Notice(app, model),
