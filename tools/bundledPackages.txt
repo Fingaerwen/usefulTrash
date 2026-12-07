@@ -3,14 +3,16 @@
 # stops when a build holds anything else. Look at the new version first (its advisories, its age, its changes), then
 # put the lines the script prints here. Our own packages (usefulTrash…) aren't listed, the package guard checks them.
 # Read from Talon 0.6-alpha's and Ambrosia 0.4-alpha's builds, the same in both. The iphone lines are the iPhone
-# builds' (IP3.3), checked by the iPhone check with tools/checkIphonePackages.py, read 2026-12-06.
+# builds' (IP3.3), checked by the iPhone check with tools/checkIphonePackages.py, read 2026-12-06. idna 3.21 in the
+# APK was looked at on 2026-12-07: out on 3 Dec from idna's own GitHub workflow with PyPI's attestation, no advisories,
+# small hardening and speed changes, and the APK's compiled idna is the same as PyPI's wheel compiled with Python 3.14.
 apk anyio 4.16.0
 apk certifi 2026.11.20
 apk flet 1.0.3
 apk h11 0.16.0
 apk httpcore 1.0.9
 apk httpx 0.29.0
-apk idna 3.20
+apk idna 3.21
 apk msgpack 1.2.4
 apk oauthlib 4.0.1
 apk repath 0.9.0
