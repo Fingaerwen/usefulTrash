@@ -2,7 +2,7 @@
 # Built with tools/buildRelease.py, which checks the package guard before and after (CS1.1).
 [project]
 name = "ambrosia"
-version = "0.4-alpha"  # the visible version (V3a, V3b: 0.5-alpha for a full step, 0.4.1-alpha for small fixes). ambrosia/model.py's appVersion must match (a test checks)
+version = "0.5-alpha"  # the visible version (V3a, V3b: 0.6-alpha for a full step, 0.5.1-alpha for small fixes). ambrosia/model.py's appVersion must match (a test checks)
 description = "Ambrosia"
 requires-python = "==3.14.*"  # the Python Flet bundles for Android (R3)
 dependencies = [
@@ -28,7 +28,7 @@ usefulTrashWeighInNotify = "../../extensions/weighInNotify"
 [tool.flet]
 product = "Ambrosia"  # the name on the phone and the PC view's title (AM1.2)
 org = "io.github.fingaerwen"
-build_number = 400  # Android's versionCode: the middle number times 100 plus the third from 0.4-alpha on, 0.3-alpha and earlier had the middle number (12b, V3b)
+build_number = 500  # Android's versionCode: the middle number times 100 plus the third from 0.4-alpha on, 0.3-alpha and earlier had the middle number (12b, V3b)
 
 [tool.flet.android]
 bundle_id = "io.github.fingaerwen.ambrosia"  # its own package, apart from the Phase 0 spike's (plan 6)

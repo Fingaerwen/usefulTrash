@@ -3,7 +3,7 @@
 # Build with tools/buildRelease.py, which checks the package guard before and after (CS1.1).
 [project]
 name = "gymTracker"  # the project's name inside the build, never shown. It stays, like the package ID
-version = "0.7-alpha"  # the visible version (V3a, V3b: 0.8-alpha for a full step, 0.7.1-alpha for small fixes). gym/model.py's appVersion must match (a test checks)
+version = "0.8-alpha"  # the visible version (V3a, V3b: 0.9-alpha for a full step, 0.8.1-alpha for small fixes). gym/model.py's appVersion must match (a test checks)
 description = "Talon"
 requires-python = "==3.14.*"  # the Python Flet bundles for Android (R3)
 dependencies = [
@@ -29,7 +29,7 @@ usefulTrashHealthConnect = "../../extensions/healthConnect"
 [tool.flet]
 product = "Talon"  # the name on the phone and the PC view's title (RL1.3, AM1.4, AM9.6)
 org = "io.github.fingaerwen"
-build_number = 700  # Android's versionCode: the middle number times 100 plus the third from 0.7-alpha on, 0.6-alpha and earlier had the middle number (12b, V3b)
+build_number = 800  # Android's versionCode: the middle number times 100 plus the third from 0.7-alpha on, 0.6-alpha and earlier had the middle number (12b, V3b)
 
 [tool.flet.android]
 bundle_id = "io.github.fingaerwen.gymtracker"  # set explicitly (RL1.3). It stays at the rename, so updates install over (AM1.4)

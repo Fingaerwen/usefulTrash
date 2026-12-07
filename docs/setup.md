@@ -479,3 +479,46 @@ this repo, and the fork's steps are in its own guide.
    your cloud. The first seconds show Flet's own white start screen, as on Android.
 3. **What SideStore reads:** the "Pack it as an .ipa" step's log shows each app as a fork's source would list it,
    with stand-in addresses: the bundle ID, the version and build number, the size and the permission texts.
+
+## 13. Talon 0.8-alpha and Ambrosia 0.5-alpha, in order, and their check on your phone
+**Coming out on 2026-12-07, at max effort.** No cloud upgrade, both apps stay at schema 6, so nothing to paste in
+Supabase and no need to sync or back up first (plan 14c). Your pick on the day: a full step for both, since every
+screen looks different and the settings files change where both apps get their reminders and water. Talon's
+versionCode is 800 and Ambrosia's 500, above 0.7-alpha's 700 and 0.4-alpha's 400. What's new in both
+(`docs/plan.md` IP2.6, LK1.8, LK1.9, SE1):
+- **Every edge:** the backdrop reaches every edge of the screen, up under the status bar and down to the bottom
+  edge, and the tab bar goes down to the bottom edge too. The content stays where it was, apart from Ambrosia's
+  screens, which start a bit higher now that the room at the top for the katana is gone.
+- **Solid cards:** cards, lists and bars are solid, so nothing shows through them.
+- **The halo:** a screen's title, the line under it and the start screens' few words get a soft black halo.
+- **The start screens:** starting, signing in and the first download have the name and the rest at the bottom of the
+  screen, without the round sign. The PC view's side rail keeps it.
+- **The settings files:** Talon's reminders and Ambrosia's water and reminders come from a settings file in each app,
+  with the same values as before. The iPhone halves are in the code too, and Android never uses them.
+
+**Release day, in order:**
+1. I raise both versions, run the tests and push, then make a trial build with `--buildOnly` and open both built
+   PC views in a browser before anything is published.
+2. I run `python3 tools/buildRelease.py talon ambrosia --cloudReady` (section 5): the checks, both signed APKs, the
+   tags `gym-v0.8-alpha` and `ambrosia-v0.5-alpha`, the site with both new PC views and the GitHub releases
+   `Talon 0.8-alpha` and `Ambrosia 0.5-alpha` with their APKs (RL6.1). Obtainium picks both up as updates.
+3. Only if the script says a release is yours (`gh` signed out or its token ran out, section 5b): create it from
+   the link it prints, titled `Talon 0.8-alpha` or `Ambrosia 0.5-alpha`, not a pre-release, with the APK it names.
+
+**Then on the phone** (anything that looks wrong: ⋮ → Problems → **Copy**, and paste it to me):
+1. **The updates:** Obtainium offers both. Talon's ⋮ → Problems says `Talon 0.8-alpha · schema 6` and Ambrosia's
+   `Ambrosia 0.5-alpha · schema 6`, each with the same data and still signed in.
+2. **Every edge:** in both apps the backdrop goes up under the status bar and down to the bottom edge, with no plain
+   black strip on any side. The tab bar reaches the bottom edge, and nothing of yours sits under the status bar or
+   the phone's own buttons or gesture bar.
+3. **Where things are:** Talon's screens start where they did and Ambrosia's a bit higher. Every screen scrolls as
+   before and its last card clears the tab bar. The rest timer still sits above the tab bar.
+4. **Solid cards and the halo:** cards, lists and bars are solid, and each screen's title and the line under it read
+   clearly.
+5. **Talon's reminders as before:** creatine at 08:00, the workout shake at 04:30 on your plan's days and the
+   weigh-in on Friday at 07:00, each with the same words.
+6. **Ambrosia's water and reminders as before:** a shake outside Workout adds 600 ml and a finished Talon workout
+   1.3 L. The evening reminder comes at 20:00 and the cooking reminder an hour before the next meal, none from
+   22:00 to 07:00.
+7. **The PC views:** both have the new look too, with the backdrop to every edge of the window.
+8. **Section 11:** if its check isn't done yet, it still holds on these versions, nothing in it changed.
