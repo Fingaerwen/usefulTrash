@@ -50,6 +50,7 @@ def main(page: ft.Page):
     page.title = appName
     page.theme_mode = ft.ThemeMode.DARK  # dark only, whatever the phone says (AM9.5)
     page.theme = page.dark_theme = darkTheme()
+    page.padding = 0  # the backdrop reaches every edge, each screen keeps its own margins (IP2.6)
     config = loadPublicConfig()
 
     if page.web:

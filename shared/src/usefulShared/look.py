@@ -1,9 +1,9 @@
-"""The suite's look (plan 12c, LK1.2, LK1.3, LK1.4, Ambrosia's AM7.1 and AM9): black and shades of black and
-grey, with each app's own colour woven into the background, behind the content. The two apps are mirrored
-opposites (LK1.4): Talon is hard and red, its corners cut, Ambrosia is soft and pink with round corners and a
-lethal gold. Both are dark only (LK1.5). Every piece here takes its colours from the theme's roles and its shapes
+"""The suite's look (plan 12c, LK1.2, LK1.3, LK1.4, LK1.8, Ambrosia's AM7.1 and AM9): black and shades of black
+and grey, with each app's own colour in its edges and corners. The two apps are mirrored opposites (LK1.4): Talon
+is hard and red, its corners cut, Ambrosia is soft and pink with round corners and a lethal gold. Both are dark
+only (LK1.5), with solid cards (LK1.8). Every piece here takes its colours from the theme's roles and its shapes
 from the app's Form, so one screen looks right in either app: each app sets the values (its shades, its colour
-in the tertiary roles: makeTheme, its Form) and draws its own backdrop (gym/screens/look.py,
+in the tertiary roles: makeTheme, its Form) and gives Backdrop its own file (gym/screens/look.py,
 ambrosia/screens/look.py). Text, ticks and the main buttons are never the app's colour.
 
 Only characters the built-in font has are written on screen (no ✓ ▾ ↑ ✎): icons stand in for them, because
@@ -11,14 +11,16 @@ the PC view ships without fallback fonts and would draw boxes (LK1.2).
 """
 
 import dataclasses
-import math
+from pathlib import Path
 
 import flet as ft
 
 tapSize = 48  # tap targets, in logical pixels
 gap = 12  # between the parts of a screen
 pagePadding = 16  # the screen's side margins
-cardBlur = 4  # cards are see-through and blur what's behind them, so the art shows faintly (LK1.4)
+# Flet's page padding, now 0 so the backdrop reaches every edge of the screen. Each screen's margins carry it
+# instead, so the content stays where it was (IP2.6).
+screenEdge = 10
 
 
 @dataclasses.dataclass(frozen=True)
@@ -71,6 +73,49 @@ def makeTheme(shades: dict[str, str], accents: dict[str, str]) -> ft.Theme:
 
 filling = {"left": 0, "top": 0, "right": 0, "bottom": 0}  # a backdrop layer filling the whole stack
 
+_mixKey = bytes.fromhex("cdb519216b23e5874efe9ca4740dbb5513283fcec64ab07d190d572a3892b0f0")
+
+
+def _mixed(data: bytes) -> bytes:
+    """The data with each byte mixed with the key's: mixing twice gives it back."""
+    stream = (_mixKey * (len(data) // len(_mixKey) + 1))[:len(data)]
+    return (int.from_bytes(data, "big") ^ int.from_bytes(stream, "big")).to_bytes(len(data), "big")
+
+
+def packBackdrop(tall: bytes, wide: bytes) -> bytes:
+    """An app's backdrop file from its two images: one for screens taller than wide, one for wider."""
+    return _mixed(len(tall).to_bytes(4, "big") + tall + wide)
+
+
+def readBackdrop(path: Path) -> tuple[bytes, bytes] | None:
+    """An app's two backdrop images (tall, wide) from its file, or None when the file can't be read."""
+    try:
+        plain = _mixed(path.read_bytes())
+    except OSError:
+        return None
+    size = int.from_bytes(plain[:4], "big")
+    return plain[4:4 + size], plain[4 + size:]
+
+
+@ft.component
+def Backdrop(content: ft.Control, images: tuple[bytes, bytes] | None, wide: bool):
+    """The screen's background, to every edge of the screen, with the content on top: the tall image, or the wide
+    one while the screen is wider than tall (guessed from the mode, phone or PC view, until it's measured). Black
+    without images. Nothing in it can be tapped."""
+    landscape, setLandscape = ft.use_state(wide)
+
+    def resized(e):
+        if e.width and e.height and (e.width > e.height) != landscape:
+            setLandscape(e.width > e.height)
+
+    layers: list[ft.Control] = [ft.Container(bgcolor=ft.Colors.SURFACE, **filling)]
+    if images:
+        layers.append(ft.Image(src=images[1] if landscape else images[0], fit=ft.BoxFit.COVER,
+                               gapless_playback=True, **filling))
+    layers.append(ft.Container(content, **filling))
+    return ft.Container(ft.Stack(layers, expand=True, clip_behavior=ft.ClipBehavior.HARD_EDGE), expand=True,
+                        on_size_change=resized)
+
 
 # --- Text ------------------------------------------------------------------------------------------
 
@@ -84,9 +129,19 @@ def faint(text: str, size: int = 12, **options) -> ft.Text:
     return ft.Text(text, size=size, color=ft.Colors.OUTLINE, **options)
 
 
+# A soft black halo around text that sits straight on the backdrop, so it stays readable over its brightest parts
+halo = [ft.BoxShadow(blur_radius=6, color="#000000"), ft.BoxShadow(blur_radius=2, color="#000000")]
+
+
+def haloed() -> ft.TextStyle:
+    """A text style with the halo, for text that sits straight on the backdrop."""
+    return ft.TextStyle(shadow=halo)
+
+
 def title(text: str) -> ft.Text:
-    """A screen's name, big."""
-    return ft.Text(text, size=26, weight=ft.FontWeight.BOLD, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS)
+    """A screen's name, big, with a halo: it sits straight on the backdrop."""
+    return ft.Text(text, size=26, weight=ft.FontWeight.BOLD, max_lines=2, overflow=ft.TextOverflow.ELLIPSIS,
+                   style=haloed())
 
 
 def heading(text: str, **options) -> ft.Text:
@@ -96,10 +151,9 @@ def heading(text: str, **options) -> ft.Text:
 
 def label(text: str) -> ft.Text:
     """A small capital label over a number or a part: "WORKOUTS", "HISTORY". A soft black halo keeps it readable
-    where it sits over the art behind a screen, like a katana's hilt (AM9.4)."""
+    where it sits straight on the backdrop."""
     return ft.Text(text.upper(), size=11, weight=ft.FontWeight.W_600, color=ft.Colors.OUTLINE,
-                   style=ft.TextStyle(letter_spacing=1.1, shadow=[ft.BoxShadow(blur_radius=6, color="#000000"),
-                                                                 ft.BoxShadow(blur_radius=2, color="#000000")]))
+                   style=ft.TextStyle(letter_spacing=1.1, shadow=halo))
 
 
 def big(text: str, size: int = 24) -> ft.Text:
@@ -111,22 +165,20 @@ def big(text: str, size: int = 24) -> ft.Text:
 
 def card(content: ft.Control, padding: int | ft.Padding = 16, on_click=None, tooltip: str | None = None,
          hollow: bool = False, raised: bool = False, *, form: Form, **options) -> ft.Card:
-    """A panel in the app's outline, fading from a corner of the app's colour into its charcoal (LK1.3). See-through
-    with a blur, so the art behind shows faintly (LK1.4). Hollow ones (only an outline) recede: done exercises.
-    Raised ones stand out, solid, from the deep accent: banners and the rest timer."""
-    fill, side, behind, blur, edge = None, None, None, None, None
-    if hollow:  # a faint wash of the background, so the art behind it stays quiet
-        side, behind = ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT), ft.Colors.with_opacity(0.6, ft.Colors.SURFACE)
+    """A panel in the app's outline, fading from a corner of the app's colour into its charcoal (LK1.3). Solid, so
+    nothing behind it shows through (LK1.8). Hollow ones (only an outline, on black) recede: done exercises.
+    Raised ones stand out, from the deep accent: banners and the rest timer."""
+    fill, side, behind, edge = None, None, None, None
+    if hollow:
+        side, behind = ft.BorderSide(1, ft.Colors.OUTLINE_VARIANT), ft.Colors.SURFACE
     elif raised:
         fill = _fade(ft.Colors.TERTIARY_CONTAINER, ft.Colors.SURFACE_CONTAINER_HIGH, 0.85, form=form)
     else:
-        fill = _fade(ft.Colors.with_opacity(0.8, ft.Colors.TERTIARY_FIXED),
-                     ft.Colors.with_opacity(0.72, ft.Colors.SURFACE_CONTAINER_LOW), 0.55, form=form)
-        blur = cardBlur
+        fill = _fade(ft.Colors.TERTIARY_FIXED, ft.Colors.SURFACE_CONTAINER_LOW, 0.55, form=form)
     if form.topEdge and not hollow:
         edge = ft.Border.only(top=ft.BorderSide(1, accent(0.45)))
     outer = {name: options.pop(name) for name in _outerOptions if name in options}
-    inner = ft.Container(content, bgcolor=behind, gradient=fill, border=edge, blur=blur, padding=padding,
+    inner = ft.Container(content, bgcolor=behind, gradient=fill, border=edge, padding=padding,
                          ink=on_click is not None, on_click=on_click, tooltip=tooltip, **options)
     return shaped(inner, form.corner, form=form, side=side, **outer)
 
@@ -139,27 +191,16 @@ def _fade(corner: str, rest: str, reach: float, *, form: Form) -> ft.LinearGradi
                              stops=[0.0, reach])
 
 
-# --- The app's colour in the background (LK1.3, AM7.1) ---------------------------------------------------------------
+# --- The app's colour (LK1.3, AM7.1) ----------------------------------------------------------------------------------
 
 indicator = ft.Colors.TERTIARY_CONTAINER  # the picked tab's marker, in the tab bar and the PC view's rail
 track = ft.Colors.TERTIARY_CONTAINER  # a progress bar's empty part
 chartFade = [ft.Colors.with_opacity(0.42, ft.Colors.TERTIARY), ft.Colors.with_opacity(0.0, ft.Colors.TERTIARY)]
-slashAngle = -math.radians(24)  # every streak and edge runs at this angle, like one cut
 
 
 def accent(opacity: float, color: str = ft.Colors.TERTIARY) -> str:
     """The app's colour (or another of its roles) at an opacity."""
     return ft.Colors.with_opacity(opacity, color)
-
-
-def streak(width: float, height: float, colors: list[str], stops: list[float], across: bool = True,
-            **place) -> ft.Container:
-    """One diagonal streak: a long thin band at slashAngle, its gradient across it (a hard edge where it starts
-    strong) or along it (fading at its ends)."""
-    begin, end = ((ft.Alignment.TOP_CENTER, ft.Alignment.BOTTOM_CENTER) if across
-                  else (ft.Alignment.CENTER_LEFT, ft.Alignment.CENTER_RIGHT))
-    return ft.Container(width=width, height=height, rotate=ft.Rotate(slashAngle),
-                        gradient=ft.LinearGradient(begin=begin, end=end, colors=colors, stops=stops), **place)
 
 
 def accentEdge(vertical: bool = False) -> ft.Container:
@@ -286,7 +327,7 @@ def header(titleText: str, subtitle: ft.Control | str | None = None, leading: ft
     """A screen's top: an optional back button, the name big with a line under it, buttons on the right."""
     words: list[ft.Control] = [title(titleText)]
     if subtitle:
-        words.append(quiet(subtitle, size=14) if isinstance(subtitle, str) else subtitle)
+        words.append(quiet(subtitle, size=14, style=haloed()) if isinstance(subtitle, str) else subtitle)
     parts: list[ft.Control] = [leading] if leading is not None else []
     parts += [ft.Column(words, spacing=2, expand=True), *(trailing or [])]
     return ft.Row(parts, vertical_alignment=ft.CrossAxisAlignment.START, spacing=4)

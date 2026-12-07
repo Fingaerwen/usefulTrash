@@ -19,7 +19,7 @@ from gym.screens.common import (
 from gym.screens.history import HistoryScreen, HistoryTab
 from gym.screens.howTo import HowToScreen
 from gym.screens.importPlan import ImportPlanScreen
-from gym.screens.look import backdrop, indicator, indicatorShape, pagePadding, redEdge
+from gym.screens.look import backdrop, indicator, indicatorShape, pagePadding, redEdge, screenEdge
 from gym.screens.plans import PlansTab
 from gym.screens.problems import ProblemsScreen
 from gym.screens.progress import ProgressTab
@@ -50,26 +50,33 @@ def GymApp(app, model):
     screen = screens.get(model.screen, StartingScreen)
     body = screen(app, model)
     wide = app.mode == "pc"
-    if model.screen != "main":  # the tabs bring their own margins, so their bar can reach the edges
+    main = model.screen == "main"
+    if not main:  # the tabs bring their own margins, so their bar can reach the edges
         body = Centred(body, wide)
+    # The backdrop reaches every edge of the screen and the content stays inside the phone's safe area (IP2.6). On
+    # the main screen the tab bar pads itself, so it reaches the bottom edge.
+    screenNow = backdrop(ft.SafeArea(body, avoid_intrusions_bottom=not main), wide)
     # The how-to (SC7.2) on a backdrop of its own over the screen, which stays underneath as it was (scrolled to
-    # the same place, its rest timer running). Its black hides that screen and keeps taps off it.
-    howTo = (backdrop(Centred(HowToScreen(app, model.howTo), wide), wide)
+    # the same place, its rest timer running). Its backdrop hides that screen and keeps taps off it.
+    howTo = (backdrop(ft.SafeArea(Centred(HowToScreen(app, model.howTo), wide)), wide)
              if model.howTo is not None and model.screen in ("main", "history") else ft.Container(visible=False))
-    return ft.SafeArea(ft.Stack([backdrop(body, wide), howTo], fit=ft.StackFit.EXPAND, expand=True), expand=True)
+    return ft.Stack([screenNow, howTo], fit=ft.StackFit.EXPAND, expand=True)
 
 
 @ft.component
-def Centred(body, wide: bool):
-    """A screen with its side margins. On the PC, kept to a readable width in the middle of the window."""
+def Centred(body, wide: bool, bottom: bool = True):
+    """A screen with its margins (without one at the bottom over the phone's tab bar). On the PC, kept to a readable
+    width in the middle of the window."""
     width, setWidth = ft.use_state(0.0)
-    side = max(pagePadding, (width - pcContentWidth) / 2) if wide and width else pagePadding
+    margin = pagePadding + screenEdge
+    side = max(margin, (width - pcContentWidth) / 2) if wide and width else margin
 
     def resized(e):
         if abs(e.width - width) > 1:
             setWidth(e.width)
 
-    return ft.Container(body, expand=True, padding=ft.Padding.only(left=side, right=side, top=8),
+    return ft.Container(body, expand=True, padding=ft.Padding.only(left=side, right=side, top=8 + screenEdge,
+                                                                    bottom=screenEdge if bottom else 0),
                         on_size_change=resized if wide else None)
 
 
@@ -87,7 +94,8 @@ def PhoneMain(app, model):
                            selected_index=selected, on_change=switch, bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
                            indicator_color=indicator, indicator_shape=indicatorShape, elevation=0, height=72,
                            label_behavior=ft.NavigationBarLabelBehavior.ALWAYS_SHOW)
-    return ft.Column([Centred(tabBody(app, model, phoneTabs, selected), False), redEdge(), bar], spacing=0, expand=True)
+    return ft.Column([Centred(tabBody(app, model, phoneTabs, selected), False, bottom=False), redEdge(), bar],
+                     spacing=0, expand=True)
 
 
 @ft.component

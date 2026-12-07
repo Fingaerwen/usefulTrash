@@ -6,7 +6,7 @@ import datetime as dt
 import flet as ft
 
 from ambrosia.model import appName
-from ambrosia.screens.look import appMark, card, gap, header, iconButton, mainButton, quiet, screen, title
+from ambrosia.screens.look import appMark, card, gap, haloed, header, iconButton, mainButton, quiet, screen, title
 
 weekdays = ("Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday")
 months = ("Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
@@ -91,11 +91,15 @@ def backButton(app) -> ft.IconButton:
 
 
 def centred(parts: list[ft.Control]) -> ft.Column:
-    """A start screen's few parts (signing in, the first download), in the middle across and a fifth of the way down,
-    above the goddess's katana. Right in the middle, a phone's shorter screen had the blade across the sign-in
-    screen's subtitle, because she stands on the bottom edge (the phone check, 2026-10-28, AM12.6)."""
+    """A start screen's few parts (signing in, the first download), in the middle across and a fifth of the way down
+    (AM12.6)."""
     return ft.Column([ft.Container(expand=1), *parts, ft.Container(expand=4)], spacing=16,
                      horizontal_alignment=ft.CrossAxisAlignment.CENTER, expand=True)
+
+
+def problemsButton(app) -> ft.TextButton:
+    """Problems, on a start screen: straight on the backdrop, so with the halo."""
+    return ft.TextButton("Problems", on_click=lambda e: app.openProblems(), style=ft.ButtonStyle(text_style=haloed()))
 
 
 @ft.component
@@ -105,8 +109,9 @@ def StartingScreen(app, model):
 
 @ft.component
 def FailedScreen(app, model):
-    return centred([appMark(), title(appName), ft.Text(model.failure, text_align=ft.TextAlign.CENTER),
-                    ft.TextButton("Problems", on_click=lambda e: app.openProblems())])
+    return centred([appMark(), title(appName),
+                    ft.Text(model.failure, text_align=ft.TextAlign.CENTER, style=haloed()),
+                    problemsButton(app)])
 
 
 @ft.component
@@ -117,14 +122,13 @@ def SignInScreen(app, model):
 
     return centred([
         appMark(88), title(appName),
-        quiet("What you eat, against your targets.", size=15, style=ft.TextStyle(shadow=[
-            ft.BoxShadow(blur_radius=8, color="#000000"), ft.BoxShadow(blur_radius=3, color="#000000")])),
+        quiet("What you eat, against your targets.", size=15, style=haloed()),
         ft.Container(height=8),
         Notice(app, model),
         ft.Row([mainButton("Sign in with Google", signIn, icon=ft.Icons.LOGIN, disabled=bool(model.busy),
                            expand=True)]),
-        quiet(model.busy) if model.busy else ft.Container(visible=False),
-        ft.TextButton("Problems", on_click=lambda e: app.openProblems()),
+        quiet(model.busy, style=haloed()) if model.busy else ft.Container(visible=False),
+        problemsButton(app),
     ])
 
 
@@ -138,7 +142,7 @@ def DownloadingScreen(app, model):
     return centred([
         appMark(),
         title(model.busy or "First download"),
-        ft.Row([ft.ProgressRing(width=20, height=20, stroke_width=2.5), ft.Text(rows)], tight=True)
+        ft.Row([ft.ProgressRing(width=20, height=20, stroke_width=2.5), ft.Text(rows, style=haloed())], tight=True)
         if model.busy else Notice(app, model),
         mainButton("Try again", retry) if not model.busy else ft.Container(visible=False),
     ])

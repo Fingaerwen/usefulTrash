@@ -80,7 +80,8 @@ def _drawn(control: BaseControl) -> list[BaseControl]:
 def layoutProblems(root: BaseControl) -> list[str]:
     """Layouts Flutter refuses: anything flexible (expand set, even to False) in a wrapping row or column.
     Expand in a column that scrolls or sits in one without a height (it would grow forever). A row stretching
-    its children's height there too."""
+    its children's height there too. Anything placed (left, top, right or bottom set) outside a Stack, like
+    SafeArea's bottom, which is a place and not the side to keep clear (avoid_intrusions_bottom)."""
     problems: list[str] = []
 
     def check(control: BaseControl, unboundedHeight: bool) -> None:
@@ -103,6 +104,12 @@ def layoutProblems(root: BaseControl) -> list[str]:
                 childUnbounded = True
             if kind == "Row" and childUnbounded and getattr(control.vertical_alignment, "value", None) == "stretch":
                 problems.append(f"{where}: stretches its children's height, but has no height limit")
+        if kind != "Stack":
+            for child in children:
+                placed = [side for side in ("left", "top", "right", "bottom") if getattr(child, side, None) is not None]
+                if placed:
+                    problems.append(f"{kind}: holds a {type(child).__name__} placed by {', '.join(placed)}, "
+                                    "which only a Stack can do")
         for child in children:
             check(child, childUnbounded)
 

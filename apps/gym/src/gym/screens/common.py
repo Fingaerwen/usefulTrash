@@ -4,7 +4,7 @@ import flet as ft
 
 from gym.model import appName
 from gym.rules.stats import summaryBanner, weighInBanner
-from gym.screens.look import card, gap, mainButton, markFill, quiet, title
+from gym.screens.look import card, gap, haloed, mainButton, markFill, quiet, title
 
 bannerIcons = {summaryBanner: ft.Icons.INSIGHTS, weighInBanner: ft.Icons.MONITOR_WEIGHT_OUTLINED}
 
@@ -84,6 +84,11 @@ def centred(parts: list[ft.Control]) -> ft.Column:
                      alignment=ft.MainAxisAlignment.CENTER, expand=True)
 
 
+def problemsButton(app) -> ft.TextButton:
+    """Problems, on a start screen: straight on the backdrop, so with the halo."""
+    return ft.TextButton("Problems", on_click=lambda e: app.openProblems(), style=ft.ButtonStyle(text_style=haloed()))
+
+
 @ft.component
 def StartingScreen(app, model):
     return centred([appMark(), title(appName), ft.ProgressRing(width=24, height=24, stroke_width=2.5)])
@@ -91,8 +96,9 @@ def StartingScreen(app, model):
 
 @ft.component
 def FailedScreen(app, model):
-    return centred([appMark(), title(appName), ft.Text(model.failure, text_align=ft.TextAlign.CENTER),
-                    ft.TextButton("Problems", on_click=lambda e: app.openProblems())])
+    return centred([appMark(), title(appName),
+                    ft.Text(model.failure, text_align=ft.TextAlign.CENTER, style=haloed()),
+                    problemsButton(app)])
 
 
 @ft.component
@@ -103,13 +109,13 @@ def SignInScreen(app, model):
 
     return centred([
         appMark(88), title(appName),
-        quiet("Your plan, your sets, your progress.", size=15),
+        quiet("Your plan, your sets, your progress.", size=15, style=haloed()),
         ft.Container(height=8),
         Notice(app, model),
         ft.Row([mainButton("Sign in with Google", signIn, icon=ft.Icons.LOGIN, disabled=bool(model.busy),
                            expand=True)]),
-        quiet(model.busy) if model.busy else ft.Container(visible=False),
-        ft.TextButton("Problems", on_click=lambda e: app.openProblems()),
+        quiet(model.busy, style=haloed()) if model.busy else ft.Container(visible=False),
+        problemsButton(app),
     ])
 
 
@@ -123,7 +129,7 @@ def DownloadingScreen(app, model):
     return centred([
         appMark(),
         title("Downloading your data…" if model.busy else "First download"),
-        ft.Row([ft.ProgressRing(width=20, height=20, stroke_width=2.5), ft.Text(rows)], tight=True)
+        ft.Row([ft.ProgressRing(width=20, height=20, stroke_width=2.5), ft.Text(rows, style=haloed())], tight=True)
         if model.busy else Notice(app, model),
         mainButton("Try again", retry) if not model.busy else ft.Container(visible=False),
     ])

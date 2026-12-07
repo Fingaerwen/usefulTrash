@@ -37,12 +37,13 @@ def testGoldAndPinkLiveInTheirOwnRoles():
         assert red > green and blue > green, (role, "pink: red and blue over green")
 
 
-def testCornersAreRoundAndCardsSeeThrough():
+def testCornersAreRoundAndCardsSolid():
     """Ambrosia's half of the mirrored opposites (AM9.1): every corner well rounded, a card fading from its top
-    right and see-through with a blur, so the goddess behind shows faintly."""
+    right. Cards are solid (LK1.8)."""
     panel = card(ft.Text("Breakfast"))
     assert isinstance(panel.shape, ft.RoundedRectangleBorder) and panel.shape.radius == form.corner
-    assert panel.content.blur and panel.content.gradient.begin == ft.Alignment.TOP_RIGHT
+    assert panel.content.blur is None and panel.content.gradient.begin == ft.Alignment.TOP_RIGHT
+    assert panel.content.gradient.colors == [ft.Colors.TERTIARY_FIXED, ft.Colors.SURFACE_CONTAINER_LOW]
     assert panel.content.border is None  # no top edge: that's Talon's
     assert isinstance(pill("3M").shape, ft.RoundedRectangleBorder)
     assert isinstance(mainButton("Save", None).style.shape, ft.RoundedRectangleBorder)

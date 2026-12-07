@@ -1,7 +1,7 @@
-"""Renders the apps' art from SVG to transparent WebP (docs/plan.md LK1.4, apps/diet/docs/plan.md AM9): Talon's
-knight, Ambrosia's goddess, her katana and her soft curves, into each app's src/assets, and copies for the start
-page into site/images. The SVGs are drawn for the apps (no outside art). Rendered by headless Chromium, because
-Flutter's SVG support lacks masks, at 1.5x (2x for the thin curves) for sharp phone screens.
+"""Renders the start page's drawings from SVG to transparent WebP (docs/plan.md LK1.4, apps/diet/docs/plan.md AM9):
+Talon's knight, Ambrosia's goddess and her katana, into site/images, where SideStore's list uses the knight and the
+goddess too. The SVGs are drawn for the apps (no outside art). Rendered by headless Chromium at 1.5x, for sharp
+phone screens.
 
 Usage (on the PC, from the repo root, with a Python that has Playwright and its Chromium):
   <python> tools/makeArt.py
@@ -17,16 +17,13 @@ from playwright.async_api import async_playwright
 
 repoRoot = Path(__file__).resolve().parents[1]
 gymArt, dietArt = repoRoot / "apps" / "gym" / "art", repoRoot / "apps" / "diet" / "art"
-gymAssets, dietAssets = repoRoot / "apps" / "gym" / "src" / "assets", repoRoot / "apps" / "diet" / "src" / "assets"
 siteImages = repoRoot / "site" / "images"
 
 # (the drawing, its scale, where the image goes)
 pieces = (
-    (gymArt / "talon.svg", 1.5, (gymAssets / "talon.webp", siteImages / "talon.webp")),
-    (dietArt / "goddess.svg", 1.5, (dietAssets / "goddess.webp", siteImages / "goddess.webp")),
-    (dietArt / "katana.svg", 1.5, (dietAssets / "katana.webp", siteImages / "katana.webp")),
-    (dietArt / "curvesTop.svg", 2, (dietAssets / "curvesTop.webp",)),
-    (dietArt / "curvesBottom.svg", 2, (dietAssets / "curvesBottom.webp",)),
+    (gymArt / "talon.svg", 1.5, (siteImages / "talon.webp",)),
+    (dietArt / "goddess.svg", 1.5, (siteImages / "goddess.webp",)),
+    (dietArt / "katana.svg", 1.5, (siteImages / "katana.webp",)),
 )
 
 

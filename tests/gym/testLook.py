@@ -1,4 +1,4 @@
-"""The look (LK1.1 to LK1.5): black, white and greys with red woven into the background, dark only, corners cut,
+"""The look (LK1.1 to LK1.5, LK1.8): black, white and greys with red in the edges, dark only, corners cut,
 and the screen test kit's checks for what Flutter refuses to draw (its grey box) and what the PC view's font can't
 write."""
 
@@ -44,16 +44,18 @@ def testTheRedsLiveInTheirOwnRoles():
         assert getattr(theme.color_scheme, role) == shade
 
 
-def testCornersAreCutAndCardsSeeThrough():
+def testCornersAreCutAndCardsSolid():
     """Talon's half of the mirrored opposites (LK1.4): cards, chips and buttons have two corners cut (top left,
-    bottom right), and a card is see-through with a blur, so the knight behind shows faintly."""
+    bottom right). Cards are solid (LK1.8), with a thin red top edge."""
     panel = card(ft.Text("Lat pulldown"))
     assert isinstance(panel.shape, ft.BeveledRectangleBorder)
     assert (panel.shape.radius.top_left, panel.shape.radius.top_right) == (form.corner, 0)
-    assert panel.content.blur and panel.content.border.top.width == 1  # the blur, and the thin red top edge
+    assert panel.content.blur is None and panel.content.border.top.width == 1
+    assert panel.content.gradient.colors == [ft.Colors.TERTIARY_FIXED, ft.Colors.SURFACE_CONTAINER_LOW]
     assert isinstance(pill("3M").shape, ft.BeveledRectangleBorder)
     assert isinstance(mainButton("Save", None).style.shape, ft.BeveledRectangleBorder)
-    assert card(ft.Text("Done"), hollow=True).content.blur is None  # done exercises recede, no blur
+    done = card(ft.Text("Done"), hollow=True).content  # done exercises recede: an outline on black
+    assert done.blur is None and done.bgcolor == ft.Colors.SURFACE
 
 
 @pytest.mark.parametrize("child", [
@@ -74,6 +76,15 @@ def testExpandWhereThereIsNoHeightLimitIsRefused():
                                         scroll=ft.ScrollMode.AUTO))  # sideways is fine
     assert not layoutProblems(ft.Column([ft.Container(ft.Column([ft.Container(expand=True)]), height=100)],
                                         scroll=ft.ScrollMode.AUTO))  # a height limits it again
+
+
+def testAControlPlacedOutsideAStackIsRefused():
+    """SafeArea's bottom is a place, not the side to keep clear: outside a Stack Flutter draws its grey box over
+    the whole screen (IP2.6)."""
+    assert layoutProblems(ft.Container(ft.SafeArea(ft.Text("Today"), bottom=False)))
+    assert layoutProblems(ft.Column([ft.Container(ft.Text("a"), left=0)]))
+    assert not layoutProblems(ft.Container(ft.SafeArea(ft.Text("Today"), avoid_intrusions_bottom=False)))
+    assert not layoutProblems(ft.Stack([ft.Container(ft.Text("a"), left=0, top=0, right=0, bottom=0)]))
 
 
 def testOnlyWhatTheFontHasIsWritten():

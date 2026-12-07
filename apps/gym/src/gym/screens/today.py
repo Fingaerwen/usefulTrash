@@ -57,6 +57,7 @@ from gym.screens.look import (
     faint,
     field,
     gap,
+    haloed,
     header,
     label,
     mainButton,
@@ -82,8 +83,9 @@ def TodayTab(app, model):
     other = model.dayView  # another day of the week picked in the strip (DY1.1), None for today
     view = other or today
     heading, subtitle = headerParts(view, today.date if other is not None else None)
-    under = ft.Row([quiet(subtitle, size=14),
-                    faint(f"· {model.waiting} waiting", size=14) if model.waiting else ft.Container(visible=False)],
+    under = ft.Row([quiet(subtitle, size=14, style=haloed()),
+                    faint(f"· {model.waiting} waiting", size=14, style=haloed()) if model.waiting
+                    else ft.Container(visible=False)],
                    spacing=6, wrap=True)  # SC1.1
     parts = [header(heading, under, trailing=[Menu(app, app.menuItems)]), DayStrip(app, model), Banners(app, model),
              Notice(app, model)]

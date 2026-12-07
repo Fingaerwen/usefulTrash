@@ -40,6 +40,7 @@ from ambrosia.screens.look import (
     card,
     faint,
     field,
+    haloed,
     heading,
     iconButton,
     label,
@@ -50,6 +51,7 @@ from ambrosia.screens.look import (
     quiet,
     screen,
     softButton,
+    title,
     track,
 )
 
@@ -69,8 +71,9 @@ def TodayTab(app, model):
         heading = weekdays[day.date.weekday()]
         under = f"{day.date.day} {months[day.date.month - 1]} · {dayWords(day.date, today.date)} · {day.kind} day"
     parts = [
-        ft.Row([ft.Column([ft.Text(heading, size=26, weight=ft.FontWeight.BOLD),
-                           quiet(under + (f" · {model.waiting} waiting" if model.waiting else ""), size=14)],
+        ft.Row([ft.Column([title(heading),
+                           quiet(under + (f" · {model.waiting} waiting" if model.waiting else ""), size=14,
+                                 style=haloed())],
                           spacing=2, expand=True),
                 Menu(app)], vertical_alignment=ft.CrossAxisAlignment.START),
         DayStrip(app, model), Banners(app, model), BulkCheckBanner(app, model), Notice(app, model),

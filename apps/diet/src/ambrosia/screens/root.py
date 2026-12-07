@@ -19,10 +19,10 @@ from ambrosia.screens.look import (
     appMark,
     backdrop,
     goldEdge,
-    headroom,
     indicator,
     indicatorShape,
     pagePadding,
+    screenEdge,
 )
 from ambrosia.screens.targets import ImportTargetsScreen, TargetsTab
 from ambrosia.screens.today import TodayTab
@@ -50,23 +50,28 @@ def AmbrosiaApp(app, model):
                "importTargets": ImportTargetsScreen,
                "history": HistoryScreen, "problems": ProblemsScreen}
     body = screens.get(model.screen, StartingScreen)(app, model)
-    if model.screen != "main":  # the tabs bring their own margins, so their bar can reach the edges
+    main = model.screen == "main"
+    if not main:  # the tabs bring their own margins, so their bar can reach the edges
         body = Centred(body, app.mode == "pc")
-    return ft.SafeArea(backdrop(body, app.mode == "pc"), expand=True)
+    # The backdrop reaches every edge of the screen and the content stays inside the phone's safe area (IP2.6). On
+    # the main screen the tab bar pads itself, so it reaches the bottom edge.
+    return backdrop(ft.SafeArea(body, avoid_intrusions_bottom=not main), app.mode == "pc")
 
 
 @ft.component
-def Centred(body, wide: bool):
-    """A screen with its side margins and room at the top for the katana laid across it (AM9.4). On the PC, kept
-    to a readable width in the middle of the window."""
+def Centred(body, wide: bool, bottom: bool = True):
+    """A screen with its margins (without one at the bottom over the phone's tab bar). On the PC, kept to a readable
+    width in the middle of the window."""
     width, setWidth = ft.use_state(0.0)
-    side = max(pagePadding, (width - pcContentWidth) / 2) if wide and width else pagePadding
+    margin = pagePadding + screenEdge
+    side = max(margin, (width - pcContentWidth) / 2) if wide and width else margin
 
     def resized(e):
         if abs(e.width - width) > 1:
             setWidth(e.width)
 
-    return ft.Container(body, expand=True, padding=ft.Padding.only(left=side, right=side, top=headroom(wide)),
+    return ft.Container(body, expand=True, padding=ft.Padding.only(left=side, right=side, top=8 + screenEdge,
+                                                                    bottom=screenEdge if bottom else 0),
                         on_size_change=resized if wide else None)
 
 
@@ -83,8 +88,8 @@ def PhoneMain(app, model):
                            selected_index=selected, on_change=switch, bgcolor=ft.Colors.SURFACE_CONTAINER_LOW,
                            indicator_color=indicator, indicator_shape=indicatorShape, elevation=0, height=72,
                            label_behavior=ft.NavigationBarLabelBehavior.ALWAYS_SHOW)
-    return ft.Column([Centred(tabScreens[names[selected]](app, model), False), goldEdge(), bar], spacing=0,
-                     expand=True)
+    return ft.Column([Centred(tabScreens[names[selected]](app, model), False, bottom=False), goldEdge(), bar],
+                     spacing=0, expand=True)
 
 
 @ft.component
