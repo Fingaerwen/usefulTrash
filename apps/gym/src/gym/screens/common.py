@@ -79,11 +79,12 @@ def appMark(size: int = 72) -> ft.Container:
                         border_radius=size / 2, gradient=markFill(), alignment=ft.Alignment.CENTER)
 
 
-def centred(parts: list[ft.Control]) -> ft.Column:
-    """A start screen's few parts (starting, signing in, the first download), in the middle across and at the bottom,
-    so the backdrop above them shows whole (LK1.9)."""
-    return ft.Column([ft.Container(expand=True), *parts], spacing=16, horizontal_alignment=ft.CrossAxisAlignment.CENTER,
-                     expand=True)
+def topAndBottom(top: list[ft.Control], bottom: list[ft.Control]) -> ft.Column:
+    """A start screen (starting, signing in, the first download, a failed start), in the middle across: the name and
+    the line under it at the top, the rest at the bottom, so the backdrop between them shows whole on any phone and
+    in any window (LK1.10)."""
+    return ft.Column([*top, ft.Container(expand=True), *bottom], spacing=16,
+                     horizontal_alignment=ft.CrossAxisAlignment.CENTER, expand=True)
 
 
 def problemsButton(app) -> ft.TextButton:
@@ -93,14 +94,13 @@ def problemsButton(app) -> ft.TextButton:
 
 @ft.component
 def StartingScreen(app, model):
-    return centred([title(appName), ft.ProgressRing(width=24, height=24, stroke_width=2.5)])
+    return topAndBottom([title(appName)], [ft.ProgressRing(width=24, height=24, stroke_width=2.5)])
 
 
 @ft.component
 def FailedScreen(app, model):
-    return centred([title(appName),
-                    ft.Text(model.failure, text_align=ft.TextAlign.CENTER, style=haloed()),
-                    problemsButton(app)])
+    return topAndBottom([title(appName), ft.Text(model.failure, text_align=ft.TextAlign.CENTER, style=haloed())],
+                        [problemsButton(app)])
 
 
 @ft.component
@@ -109,16 +109,13 @@ def SignInScreen(app, model):
     async def signIn(e):
         await app.signIn()
 
-    return centred([
-        title(appName),
-        quiet("Your plan, your sets, your progress.", size=15, style=haloed()),
-        ft.Container(height=8),
-        Notice(app, model),
-        ft.Row([mainButton("Sign in with Google", signIn, icon=ft.Icons.LOGIN, disabled=bool(model.busy),
-                           expand=True)]),
-        quiet(model.busy, style=haloed()) if model.busy else ft.Container(visible=False),
-        problemsButton(app),
-    ])
+    return topAndBottom(
+        [title(appName), quiet("Your plan, your sets, your progress.", size=15, style=haloed())],
+        [Notice(app, model),
+         ft.Row([mainButton("Sign in with Google", signIn, icon=ft.Icons.LOGIN, disabled=bool(model.busy),
+                            expand=True)]),
+         quiet(model.busy, style=haloed()) if model.busy else ft.Container(visible=False),
+         problemsButton(app)])
 
 
 @ft.component
@@ -128,12 +125,11 @@ def DownloadingScreen(app, model):
         await app.firstDownload()
 
     rows = f"{model.downloaded:,} rows" if model.downloaded else ""
-    return centred([
-        title("Downloading your data…" if model.busy else "First download"),
-        ft.Row([ft.ProgressRing(width=20, height=20, stroke_width=2.5), ft.Text(rows, style=haloed())], tight=True)
-        if model.busy else Notice(app, model),
-        mainButton("Try again", retry) if not model.busy else ft.Container(visible=False),
-    ])
+    return topAndBottom(
+        [title("Downloading your data…" if model.busy else "First download")],
+        [ft.Row([ft.ProgressRing(width=20, height=20, stroke_width=2.5), ft.Text(rows, style=haloed())], tight=True)
+         if model.busy else Notice(app, model),
+         mainButton("Try again", retry) if not model.busy else ft.Container(visible=False)])
 
 
 @ft.component
